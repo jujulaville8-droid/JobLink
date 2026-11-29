@@ -181,6 +181,8 @@ export interface GlassWorkspaceProps {
   brandHref?: string;
   /** Replaces the plain avatar circle at the top right with a real account menu. */
   accountMenu?: ReactNode;
+  /** Render only the dashboard content, inside a host frame that supplies the background, top bar and sidebar. */
+  embedded?: boolean;
   /** "separate" scales each chart line to its own maximum, so a small series stays readable. */
   chartScale?: "shared" | "separate";
   /** The third Reports figure: first minus second, or first per second. */
@@ -285,6 +287,7 @@ export default function GlassWorkspace({
   signOutAction,
   brandHref,
   accountMenu,
+  embedded = false,
   netMode = "difference",
   showGoalsTotal = true,
   breakdown,
@@ -783,6 +786,7 @@ export default function GlassWorkspace({
       className={`gw-root ${className}`}
       data-theme={useHostTheme ? "system" : localTheme}
       data-fullscreen={fullscreen || undefined}
+      data-embedded={embedded || undefined}
       data-sidebar={navSections ? true : undefined}
       data-host-theme={useHostTheme}
       style={
@@ -816,7 +820,7 @@ export default function GlassWorkspace({
       )}
       <div className="gw-room-shade" aria-hidden="true" />
       <div className="gw-workspace">
-        <header className="gw-topbar gw-glass">
+        {!embedded && <header className="gw-topbar gw-glass">
           {navSections && (
             <button
               type="button"
@@ -892,10 +896,10 @@ export default function GlassWorkspace({
               </span>
             ))}
           </div>
-        </header>
+        </header>}
         <div className="gw-stage">
-          {navSections ? sidebar() : nav(true)}
-          <main className="gw-main gw-glass">
+          {!embedded && (navSections ? sidebar() : nav(true))}
+          <main className={embedded ? "gw-main" : "gw-main gw-glass"}>
             <div className="gw-view-heading">
               <div>
                 <p className="gw-greeting">
@@ -908,6 +912,18 @@ export default function GlassWorkspace({
                 </h1>
               </div>
               <div className="gw-heading-action">
+                {embedded && (
+                  <button
+                    type="button"
+                    className="gw-icon-button gw-bell gw-embedded-bell"
+                    aria-label={notifications?.length ? `Notifications (${notifications.length})` : "Notifications"}
+                    aria-expanded={alerts}
+                    onClick={() => setAlerts(!alerts)}
+                  >
+                    <Bell size={17} aria-hidden="true" />
+                    {!!notifications?.length && <i />}
+                  </button>
+                )}
                 {view === "activity" || view === "reports" ? (
                   <button
                     type="button"
@@ -1186,7 +1202,7 @@ export default function GlassWorkspace({
                 </span>
               </footer>
             )}
-            {!navSections && <div className="gw-desktop-dock">{nav()}</div>}
+            {!navSections && !embedded && <div className="gw-desktop-dock">{nav()}</div>}
           </main>
         </div>
         {menuOpen && navSections && (
@@ -3111,6 +3127,50 @@ const styles = `
     max-height: calc(100svh - 110px);
   }
 }
+/* Embedded in the dashboard frame: no background, no outer chrome. */
+.gw-root[data-embedded] {
+  background: transparent;
+  padding: 0;
+  min-height: 0;
+  overflow: visible;
+  isolation: auto;
+}
+.gw-root[data-embedded] .gw-room-shade {
+  display: none;
+}
+.gw-root[data-embedded] .gw-workspace {
+  width: 100%;
+}
+.gw-root[data-embedded] .gw-main {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.gw-root[data-embedded] .gw-mobile-nav {
+  display: block;
+  margin-bottom: 20px;
+}
+.gw-root[data-embedded] .gw-mobile-nav .gw-dock {
+  display: inline-flex;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.gw-root[data-embedded] .gw-heading-action {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.gw-root[data-embedded] .gw-notifications {
+  top: 60px;
+}
+.gw-embedded-bell {
+  display: grid !important;
+  background: color-mix(in srgb, var(--gw-panel) 65%, transparent) !important;
+  box-shadow: inset 0 0 0 1px var(--gw-line);
+}
 /* The top bar's menus open over the panels below it. */
 .gw-topbar {
   z-index: 10;
@@ -3166,3 +3226,5 @@ const styles = `
   }
 }
 `;
+
+export { styles as glassWorkspaceStyles };

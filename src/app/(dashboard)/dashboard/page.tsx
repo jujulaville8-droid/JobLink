@@ -11,23 +11,8 @@ import AdminBentoDashboard from "@/components/AdminBentoDashboard";
 import DashboardNudge from "@/components/cv/DashboardNudge";
 import { loadHiringQueue } from "@/lib/shortlist/load";
 import { AdminGlassDashboard, EmployerGlassDashboard } from "@/components/dashboard/GlassDashboards";
-import { glassDashboardFor } from "@/lib/glass-dashboard/shared";
-import { dashboardNav } from "@/lib/dashboard-nav";
-import { employerBillingEnabled } from "@/lib/employer-billing/config";
-import type { GlassNav } from "@/components/dashboard/GlassDashboards";
-import DashboardModeCookie from "@/components/dashboard/DashboardModeCookie";
-
-/** The glass dashboard's own sidebar: this account's pages, and the admin pages for admins. */
-function glassNav(role: string, isAdmin: boolean, current: string): GlassNav {
-  const nav = dashboardNav({ role, isAdmin, billing: employerBillingEnabled(), verified: verificationEnabled(), glassAdmin: glassDashboardFor(true) });
-  return {
-    current,
-    sections: [
-      { title: role === "admin" ? "Admin tools" : role === "employer" ? "Employer" : "Account", links: nav.main },
-      ...(nav.admin ? [{ title: "Admin tools", links: nav.admin }] : []),
-    ],
-  };
-}
+import { glassDashboardActive } from "@/lib/glass-dashboard/mode";
+import DashboardStyleButton from "@/components/dashboard/DashboardStyleButton";
 
 const STATUS_COLORS: Record<ApplicationStatus, string> = {
   applied: "bg-primary/10 text-primary",
@@ -155,8 +140,6 @@ async function SeekerDashboard({ userId }: { userId: string }) {
 
   return (
     <div className="animate-fade-up">
-      {/* Tells the loading screen to stay classic next time. */}
-      <DashboardModeCookie mode="classic" />
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -409,7 +392,7 @@ async function SeekerDashboard({ userId }: { userId: string }) {
 
 // ----- Employer Dashboard -----
 // ----- Glass dashboards (GLASS_DASHBOARD) -----
-async function GlassEmployer({ userId, claimedId, isAdmin }: { userId: string; claimedId?: string; isAdmin: boolean }) {
+async function GlassEmployer({ userId, claimedId }: { userId: string; claimedId?: string }) {
   const supabase = await createClient();
   const { data: company } = await supabase.from("companies").select("*").eq("user_id", userId).single();
   if (!company) redirect("/company-profile");
@@ -420,10 +403,9 @@ async function GlassEmployer({ userId, claimedId, isAdmin }: { userId: string; c
   return (
     <EmployerGlassDashboard
       data={data}
-      nav={glassNav("employer", isAdmin, "/dashboard")}
       banner={claimed ? <p role="status" className="rounded-xl bg-emerald-50 p-3 text-emerald-800">You now manage {data.companyName}. Your existing jobs and applications are ready.</p> : undefined}
       actions={<>
-        <Link href="/dashboard?classic=1" className="gw-action gw-action-quiet">Classic view</Link>
+        <DashboardStyleButton style="classic" className="gw-action gw-action-quiet">Classic view</DashboardStyleButton>
         <Link href="/browse-candidates" className="gw-action gw-action-outline">Browse candidates</Link>
         <Link href="/post-job" className="gw-action gw-action-primary">+ Post a job</Link>
       </>}
@@ -431,16 +413,15 @@ async function GlassEmployer({ userId, claimedId, isAdmin }: { userId: string; c
   );
 }
 
-async function GlassAdmin({ classicHref }: { classicHref: string }) {
+async function GlassAdmin() {
   const { createAdminClient } = await import("@/lib/supabase/admin");
   const { loadAdminGlass } = await import("@/lib/glass-dashboard/admin");
   const data = await loadAdminGlass(createAdminClient());
   return (
     <AdminGlassDashboard
       data={data}
-      nav={glassNav("admin", true, "/dashboard")}
       actions={<>
-        <Link href={classicHref} className="gw-action gw-action-quiet">Classic view</Link>
+        <DashboardStyleButton style="classic" className="gw-action gw-action-quiet">Classic view</DashboardStyleButton>
         <Link href="/admin/employer-billing" className="gw-action gw-action-outline">Employer billing</Link>
         <Link href="/admin/approvals" className="gw-action gw-action-primary">Approvals</Link>
       </>}
@@ -569,8 +550,6 @@ async function EmployerDashboard({ userId, claimedId }: { userId: string; claime
 
   return (
     <div className="animate-fade-up">
-      {/* Tells the loading screen to stay classic next time. */}
-      <DashboardModeCookie mode="classic" />
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -1006,7 +985,6 @@ async function AdminDashboard() {
 
   return (
     <div>
-      <DashboardModeCookie mode="classic" />
       <h1 className="font-display text-2xl text-text sm:text-3xl">Admin Dashboard</h1>
       <p className="mt-1 text-text-light mb-6">Platform overview and management.</p>
 
@@ -1021,8 +999,8 @@ async function AdminDashboard() {
 }
 
 // ----- Main Page -----
-export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ claimed?: string; classic?: string }> }) {
-  const { claimed, classic } = await searchParams;
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ claimed?: string }> }) {
+  const { claimed } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -1038,15 +1016,17 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     .eq("id", user.id)
     .single();
 
-  const glass = classic !== "1" && glassDashboardFor(userData?.is_admin === true);
   const role = (userData?.role as string) ?? (user.user_metadata?.role as string) ?? "seeker";
 
+  // Same decision as the layout, so the dashboard home matches the frame around it.
+  const glass = await glassDashboardActive(role, userData?.is_admin === true);
+
   if (role === "admin") {
-    return glass ? <GlassAdmin classicHref="/dashboard?classic=1" /> : <AdminDashboard />;
+    return glass ? <GlassAdmin /> : <AdminDashboard />;
   }
 
   if (role === "employer") {
-    return glass ? <GlassEmployer userId={user.id} claimedId={claimed} isAdmin={userData?.is_admin === true} /> : <EmployerDashboard userId={user.id} claimedId={claimed} />;
+    return glass ? <GlassEmployer userId={user.id} claimedId={claimed} /> : <EmployerDashboard userId={user.id} claimedId={claimed} />;
   }
 
   return <SeekerDashboard userId={user.id} />;

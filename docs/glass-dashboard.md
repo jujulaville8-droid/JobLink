@@ -14,9 +14,16 @@ sand background.
 | `admins` | only accounts with `is_admin` |
 | `off` | nobody; the classic dashboards come back |
 
-Every glass dashboard has a **Classic view** link (`/dashboard?classic=1`; for
-admins, `/admin/approvals`). With the switch on for admins, the admin sidebar
-gains **Admin overview** (`/admin`).
+With the glass dashboard on, **every employer and admin page** sits in the
+glass frame (`src/components/dashboard/GlassShell.tsx`, used by the dashboard
+layout): the soft background, a top bar with the account menu (switch between
+job seeker, employer and admin; profile; settings; sign out), a sidebar with
+every dashboard page, and a crossfade between pages. The site header, footer and
+mobile tab bar are hidden on those pages. Page content keeps its own styles.
+
+**Classic view** on the dashboard home sets the `jl_dashboard=classic` cookie in
+that browser; the classic sidebar then offers **Use the new dashboard** to switch
+back. Job seekers always keep the classic layout.
 
 ## What it shows
 

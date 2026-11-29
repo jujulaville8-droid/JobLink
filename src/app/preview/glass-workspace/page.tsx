@@ -5,6 +5,7 @@ import type { AdminGlassData } from '@/lib/glass-dashboard/admin'
 import type { EmployerGlassData } from '@/lib/glass-dashboard/employer'
 import { chartPeriods, recentDays } from '@/lib/glass-dashboard/shared'
 import { dashboardNav } from '@/lib/dashboard-nav'
+import GlassShell from '@/components/dashboard/GlassShell'
 import { verifiedPreviewEnabled } from '@/lib/verification/preview'
 
 export const dynamic = 'force-dynamic'
@@ -81,22 +82,40 @@ function adminSample(): AdminGlassData {
 
 
 /** The glass dashboards with sample data. ?role=employer|admin. Preview only; never in production. */
-export default async function DashboardPreviewPage({ searchParams }: { searchParams: Promise<{ role?: string }> }) {
+export default async function DashboardPreviewPage({ searchParams }: { searchParams: Promise<{ role?: string; page?: string }> }) {
   if (!verifiedPreviewEnabled()) notFound()
-  const { role } = await searchParams
+  const { role, page } = await searchParams
+  const hideSite = <style>{'[data-site-chrome]{display:none!important}#main-content{padding-bottom:0!important}'}</style>
   const options = { isAdmin: true, billing: true, verified: false, glassAdmin: true }
   if (role === 'admin') {
     const nav = dashboardNav({ ...options, role: 'admin' })
-    return <AdminGlassDashboard nav={{ current: '/admin', sections: [{ title: 'Admin tools', links: nav.main }] }} data={adminSample()} actions={<>
+    return <>{hideSite}<GlassShell workspace="Admin" sections={[{ title: 'Admin', links: nav.main }]}><AdminGlassDashboard data={adminSample()} actions={<>
       <Link href="#" className="gw-action gw-action-quiet">Classic view</Link>
       <Link href="#" className="gw-action gw-action-outline">Employer billing</Link>
       <Link href="#" className="gw-action gw-action-primary">Approvals</Link>
-    </>} />
+    </>} /></GlassShell></>
   }
   const nav = dashboardNav({ ...options, role: 'employer' })
-  return <EmployerGlassDashboard nav={{ current: '/dashboard', sections: [{ title: 'Employer', links: nav.main }, ...(nav.admin ? [{ title: 'Admin tools', links: nav.admin }] : [])] }} data={employerSample()} actions={<>
+  if (page === 'listings') {
+    // A page built from the site's ordinary classes, to check it keeps its look inside the frame.
+    return <>{hideSite}<GlassShell workspace="Employer dashboard" sections={[{ title: 'Employer', links: nav.main }]}>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div><h1 className="font-display text-2xl font-semibold text-text sm:text-3xl">My Listings</h1><p className="mt-1 text-sm text-text-light">Manage your job postings and review applicants.</p></div>
+        <Link href="#" className="rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white">+ Post a Job</Link>
+      </div>
+      <div className="mt-6 space-y-3">
+        {['Front Desk Agent', 'Line Cook', 'Bartender'].map((title, i) => (
+          <div key={title} className="flex items-center justify-between rounded-2xl border border-border bg-white p-4">
+            <div><p className="font-semibold text-text">{title}</p><p className="text-sm text-text-light">Posted Nov {4 + i * 3} · {21 - i * 4} applicants</p></div>
+            <div className="flex gap-2"><button className="rounded-full border border-border px-4 py-2 text-sm text-text">Edit</button><button className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-white">Applicants</button></div>
+          </div>
+        ))}
+      </div>
+    </GlassShell></>
+  }
+  return <>{hideSite}<GlassShell workspace="Employer dashboard" sections={[{ title: 'Employer', links: nav.main }, ...(nav.admin ? [{ title: 'Admin tools', links: nav.admin.filter((link) => link.href !== '/dashboard') }] : [])]}><EmployerGlassDashboard data={employerSample()} actions={<>
     <Link href="#" className="gw-action gw-action-quiet">Classic view</Link>
     <Link href="#" className="gw-action gw-action-outline">Browse candidates</Link>
     <Link href="#" className="gw-action gw-action-primary">+ Post a job</Link>
-  </>} />
+  </>} /></GlassShell></>
 }

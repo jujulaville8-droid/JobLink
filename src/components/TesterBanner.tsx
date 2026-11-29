@@ -39,7 +39,7 @@ export default function TesterBanner() {
   if (dismissed || savedDismissal) return null;
 
   return (
-    <aside aria-label="Android app tester invitation" className="border-b border-border bg-primary-50 text-primary-dark">
+    <aside data-site-chrome aria-label="Android app tester invitation" className="border-b border-border bg-primary-50 text-primary-dark">
       <div className="mx-auto flex max-w-[1200px] items-center gap-3 px-5 py-2 sm:px-8">
         <div className="flex flex-1 flex-wrap items-center justify-center gap-x-4 gap-y-2">
           <p className="text-sm font-medium">

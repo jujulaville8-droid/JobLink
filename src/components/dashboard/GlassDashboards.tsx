@@ -1,47 +1,17 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import {
-  AlertTriangle, BarChart3, Bookmark, Briefcase, Building2, CheckCircle2, FileText, Home, Inbox, LayoutGrid,
-  List, Mail, PlusCircle, Search, Send, Settings, Shield, Star, Target, User, Users, type LucideIcon,
-} from 'lucide-react'
-import GlassWorkspace, { type WorkspaceNavSection } from '@/components/ui/adjustable-glass-dashboard'
-import type { DashboardLink } from '@/lib/dashboard-nav'
+import { BarChart3, Briefcase, Home, Inbox, Target, Users } from 'lucide-react'
+import GlassWorkspace from '@/components/ui/adjustable-glass-dashboard'
 import type { AdminGlassData } from '@/lib/glass-dashboard/admin'
 import type { EmployerGlassData } from '@/lib/glass-dashboard/employer'
 import { glassMaterial, glassTheme } from './glass-theme'
-import DashboardModeCookie from './DashboardModeCookie'
-import GlassAccountMenu from './GlassAccountMenu'
-
-const ICONS: Record<string, LucideIcon> = {
-  grid: LayoutGrid, list: List, 'bar-chart': BarChart3, mail: Mail, settings: Settings, star: Star, user: User,
-  'file-text': FileText, search: Search, bookmark: Bookmark, bell: Inbox, shield: Shield, users: Users,
-  building: Building2, 'check-circle': CheckCircle2, 'alert-triangle': AlertTriangle, send: Send, 'plus-circle': PlusCircle,
-}
-
-/** The site navigation for the glass sidebar. The current page and the dashboard itself are left out. */
-export interface GlassNav { sections: { title: string; links: DashboardLink[] }[]; current: string }
-
-function navSections(nav: GlassNav, badges: Record<string, number>): WorkspaceNavSection[] {
-  return nav.sections
-    .map((section) => ({
-      title: section.title,
-      links: section.links
-        .filter((link) => link.href !== '/dashboard' && link.href !== nav.current)
-        .map((link) => ({ href: link.href, label: link.label, icon: ICONS[link.icon], badge: badges[link.href] })),
-    }))
-    .filter((section) => section.links.length)
-}
-
-const frame = { fullscreen: true, signOutAction: '/auth/signout', brandHref: '/', accountMenu: <GlassAccountMenu /> }
 
 /** The employer dashboard on the glass workspace. Data comes from loadEmployerGlass. */
-export function EmployerGlassDashboard({ data, actions, banner, nav }: { data: EmployerGlassData; actions?: ReactNode; banner?: ReactNode; nav?: GlassNav }) {
+export function EmployerGlassDashboard({ data, actions, banner }: { data: EmployerGlassData; actions?: ReactNode; banner?: ReactNode }) {
   return (
-    <>
-    <DashboardModeCookie mode="glass" />
     <GlassWorkspace
-      {...(nav ? { ...frame, navSections: navSections(nav, { '/messages': data.unreadMessages }) } : {})}
+      embedded
       brand="JobLink"
       userName={data.greetingName ?? undefined}
       valueFormat="number"
@@ -87,17 +57,14 @@ export function EmployerGlassDashboard({ data, actions, banner, nav }: { data: E
       breakdown={data.breakdown}
       notifications={data.notifications}
     />
-    </>
   )
 }
 
 /** The admin overview on the glass workspace. Data comes from loadAdminGlass. */
-export function AdminGlassDashboard({ data, actions, nav }: { data: AdminGlassData; actions?: ReactNode; nav?: GlassNav }) {
+export function AdminGlassDashboard({ data, actions }: { data: AdminGlassData; actions?: ReactNode }) {
   return (
-    <>
-    <DashboardModeCookie mode="glass" />
     <GlassWorkspace
-      {...(nav ? { ...frame, navSections: navSections(nav, { '/admin/approvals': data.pendingApprovals }) } : {})}
+      embedded
       brand="JobLink"
       userName="Admin"
       valueFormat="number"
@@ -144,6 +111,5 @@ export function AdminGlassDashboard({ data, actions, nav }: { data: AdminGlassDa
       breakdown={data.breakdown}
       notifications={data.notifications}
     />
-    </>
   )
 }

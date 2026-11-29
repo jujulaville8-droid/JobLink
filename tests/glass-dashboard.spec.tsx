@@ -156,3 +156,43 @@ describe('full-screen glass dashboard', () => {
     expect(page).toContain('aria-label="Open menu"')
   })
 })
+
+const cookieJar = vi.hoisted(() => ({ value: undefined as string | undefined }))
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => (cookieJar.value ? { value: cookieJar.value } : undefined) }) }))
+const route = vi.hoisted(() => ({ path: '/my-listings' }))
+vi.mock('next/navigation', () => ({ usePathname: () => route.path, useRouter: () => ({ push: () => {}, refresh: () => {} }) }))
+vi.mock('@/components/AuthProvider', () => ({ useAuth: () => ({ user: { email: 'owner@example.com' }, userRole: 'employer', isAdminUser: false, avatarUrl: null, logout: () => {}, setUserRole: () => {} }) }))
+
+describe('who gets the glass frame', () => {
+  it('employers and admins, unless they chose the classic view', async () => {
+    const { glassDashboardActive, glassDashboardOffered } = await import('@/lib/glass-dashboard/mode')
+    cookieJar.value = undefined
+    expect(await glassDashboardActive('employer', false)).toBe(true)
+    expect(await glassDashboardActive('admin', true)).toBe(true)
+    expect(await glassDashboardActive('seeker', true)).toBe(false)
+    cookieJar.value = 'classic'
+    expect(await glassDashboardActive('employer', false)).toBe(false)
+    expect(await glassDashboardOffered('employer', false)).toBe(true)
+    expect(await glassDashboardOffered('seeker', false)).toBe(false)
+  })
+})
+
+describe('glass frame', () => {
+  it('wraps the page and marks the page you are on', async () => {
+    const { default: GlassShell } = await import('@/components/dashboard/GlassShell')
+    route.path = '/my-listings/abc/applicants'
+    const html = renderToStaticMarkup(
+      <GlassShell workspace="Employer dashboard" sections={[{ title: 'Employer', links: [
+        { href: '/dashboard', label: 'Dashboard', icon: 'grid' },
+        { href: '/my-listings', label: 'My Listings', icon: 'list' },
+      ] }]}>
+        <p>Page body</p>
+      </GlassShell>,
+    )
+    expect(html).toContain('Page body')
+    expect(html).toMatch(/aria-current="page"[^>]*href="\/my-listings"|href="\/my-listings"[^>]*aria-current="page"/)
+    expect(html).not.toMatch(/href="\/dashboard"[^>]*aria-current/)
+    expect(html).toContain('action="/auth/signout"')
+    expect(html).toContain('owner')
+  })
+})
