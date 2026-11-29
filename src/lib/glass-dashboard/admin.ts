@@ -6,6 +6,9 @@ import { change, chartPeriods, monthWindows, perDay, readPages, recentDays, rela
 
 export interface AdminGlassData {
   monthLabel: string
+  totalUsers: number
+  totalSeekers: number
+  totalEmployers: number
   signupsThisMonth: number
   signupsChange: number | null
   periods: GlassPeriod[]
@@ -39,6 +42,7 @@ export async function loadAdminGlass(db: SupabaseClient, now = new Date()): Prom
     jobsNow, jobsBefore, appsNow, appsBefore, employersNow, employersBefore,
     windowApps, windowJobs, pendingJobs, pendingCount, reports, newEmployers, liveJobs,
     spotlightsSold, proCompanies, ordersReview, campaignsWaiting,
+    usersTotal, seekersTotal, employersTotal,
   ] = await Promise.all([
     db.from('users').select('id', head).gte('created_at', month.thisStart),
     db.from('users').select('id', head).gte('created_at', month.lastStart).lt('created_at', month.lastSame),
@@ -59,6 +63,9 @@ export async function loadAdminGlass(db: SupabaseClient, now = new Date()): Prom
     db.from('companies').select('id', head).eq('is_pro', true),
     billing ? db.from('employer_orders').select('id', head).eq('needs_review', true) : skip,
     billing ? db.from('spotlight_campaigns').select('id', head).in('status', ['requested', 'scheduled']) : skip,
+    db.from('users').select('id', head),
+    db.from('users').select('id', head).eq('role', 'seeker'),
+    db.from('users').select('id', head).eq('role', 'employer'),
   ])
 
   const queue: GlassRow[] = []
@@ -110,6 +117,9 @@ export async function loadAdminGlass(db: SupabaseClient, now = new Date()): Prom
   const signupsThisMonth = count(signupsNow)
   return {
     monthLabel: month.label,
+    totalUsers: count(usersTotal),
+    totalSeekers: count(seekersTotal),
+    totalEmployers: count(employersTotal),
     signupsThisMonth,
     signupsChange: change(signupsThisMonth, count(signupsBefore)),
     periods: chartPeriods(

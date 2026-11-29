@@ -1,5 +1,6 @@
 import JobsBrowser from "@/components/JobsBrowser";
 import { getDashboardSession } from "@/lib/dashboard-session";
+import { glassDashboardActive } from "@/lib/glass-dashboard/mode";
 import type { JobSearchParams } from "@/lib/job-results";
 import type { Metadata } from "next";
 import JobResults from "@/components/JobResults";
@@ -19,7 +20,8 @@ interface PageProps {
 
 export default async function DashboardBrowseJobsPage({ searchParams }: PageProps) {
   const session = await getDashboardSession();
-  if (session?.role === "seeker") {
+  // The seeker jobs view, and in the glass dashboard the same view for employers and admins too.
+  if (session?.role === "seeker" || (session && await glassDashboardActive(session.role, session.isAdmin))) {
     return JobsBrowser({ searchParams, inDashboard: true });
   }
   const params = await searchParams;

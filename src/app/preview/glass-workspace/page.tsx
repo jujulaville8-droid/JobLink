@@ -55,6 +55,9 @@ function adminSample(): AdminGlassData {
   const { dates } = recentDays(30)
   return {
     monthLabel: 'November 2026',
+    totalUsers: 6318,
+    totalSeekers: 5874,
+    totalEmployers: 412,
     signupsThisMonth: 447,
     signupsChange: 12,
     periods: chartPeriods(dates, wave(18, 0.6), wave(1, 0.1), 'Sample data.'),

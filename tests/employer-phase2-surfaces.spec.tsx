@@ -3,6 +3,9 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import EmployersPage from '@/app/employers/page';
 import MyListingsPage from '@/app/(dashboard)/my-listings/page';
+
+// My Listings reads the dashboard-style cookie when the glass dashboard is on; these tests cover the classic links.
+vi.stubEnv('GLASS_DASHBOARD', 'off')
 vi.mock('@/lib/auth', () => ({ requireAuth: async () => ({ id: 'owner' }) }));
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ from: (table: string) => {
   const q = { select: () => q, eq: () => q, order: () => q, single: async () => ({ data: { id: 'company' } }),

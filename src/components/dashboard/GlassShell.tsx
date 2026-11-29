@@ -43,7 +43,7 @@ function activeHref(pathname: string, sections: ShellSection[]): string | null {
  * pages. Page content scrolls with the window as before, so sticky headers and
  * dialogs inside pages keep working.
  */
-export default function GlassShell({ sections, workspace, tabs = [], action, children }: { sections: ShellSection[]; workspace: string; tabs?: ShellTab[]; action?: DashboardLink; children: ReactNode }) {
+export default function GlassShell({ sections, workspace, tabs = [], action, jobsHref, children }: { sections: ShellSection[]; workspace: string; tabs?: ShellTab[]; action?: DashboardLink; jobsHref?: string; children: ReactNode }) {
   const ActionIcon = action ? ICONS[action.icon] ?? Search : null
   const pathname = usePathname()
   const { isPending, pendingHref, beginNavigation, prefetch } = useNavigationFeedback()
@@ -136,7 +136,7 @@ export default function GlassShell({ sections, workspace, tabs = [], action, chi
                 <span>{action.label}</span>
               </Link>
             )}
-            <GlassAccountMenu jobsHref={action?.href === "/browse-jobs" ? action.href : undefined} />
+            <GlassAccountMenu jobsHref={jobsHref ?? (action?.href === "/browse-jobs" ? action.href : undefined)} />
           </div>
         </header>
         <dialog ref={drawerRef} id={drawerId} aria-label="Dashboard menu" className="gw-menu-dialog"

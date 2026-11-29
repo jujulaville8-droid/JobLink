@@ -143,6 +143,8 @@ export interface GlassWorkspaceProps {
   backgroundImage?: string;
   balance?: number;
   balanceChange?: WorkspaceBalanceChange;
+  /** An extra line under the headline figure. */
+  balanceDetail?: ReactNode;
   account?: WorkspaceAccount;
   periodLabel?: string;
   cashFlowPeriods?: WorkspaceCashFlowPeriod[];
@@ -262,6 +264,7 @@ export default function GlassWorkspace({
   backgroundImage,
   balance = 0,
   balanceChange,
+  balanceDetail,
   account,
   periodLabel,
   cashFlowPeriods = [],
@@ -971,6 +974,7 @@ export default function GlassWorkspace({
                             {balanceChange.label}
                           </p>
                         )}
+                      {balanceDetail && <p className="gw-balance-meta">{balanceDetail}</p>}
                       {account && (
                         <div className="gw-account">
                           <span className="gw-account-icon">
