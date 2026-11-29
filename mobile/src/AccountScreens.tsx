@@ -212,7 +212,7 @@ export const AccountScreen = memo(function AccountScreen({ active, top }: { acti
   }
   return <KeyboardArea offset={insets.top + HEADER_HEIGHT}><ScrollView ref={scroller} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
     <Text style={s.eyebrow}>YOUR JOBLINKS</Text><Text style={s.h1}>{session ? account?.role === 'employer' ? 'Your hiring hub.' : 'Make it yours.' : 'Welcome to JobLinks.'}</Text>
-    {loading && <ActivityIndicator color={C.teal} />}
+    {loading && <Skeletons />}
     {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
     {loadFailed && <Button secondary title="Try again" onPress={() => setReload(x => x + 1)} />}
     {!!accountError && <><Text accessibilityRole="alert" style={s.error}>{accountError}</Text><Button secondary title="Check account again" onPress={() => { void refresh() }} /></>}
@@ -260,7 +260,7 @@ export const AccountScreen = memo(function AccountScreen({ active, top }: { acti
           <Row icon="document-attach-outline" label="Manage your CV" external onPress={() => website('/profile')} />
           <Row icon="chatbubbles-outline" label="Messages" external onPress={() => website('/messages')} />
         </Group>
-      </> : !accountError && !loadFailed && <ActivityIndicator color={C.teal} />}
+      </> : !accountError && !loadFailed && <Skeletons />}
       {push.PUSH_ENABLED && <Group>
         <View style={[s.row, { minHeight: 48, paddingHorizontal: 16, paddingVertical: 12 }]}>
           <Icon name="notifications-outline" size={20} />

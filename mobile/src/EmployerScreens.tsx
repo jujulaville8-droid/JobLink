@@ -1,5 +1,5 @@
-import { memo, useEffect, useRef, useState } from 'react'
-import { FlatList, ScrollView, Text, View } from 'react-native'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { FlatList, SectionList, Text, View } from 'react-native'
 import { db, friendly } from './client'
 import { useAccount } from './Auth'
 import { Button, CardGap, Empty, Field, s, Skeletons, useStaleRefresh } from './ui'
@@ -7,10 +7,13 @@ import { website } from './AccountScreens'
 
 type Company = { id: string; company_name: string }
 type Listing = { id: string; title: string; status: string; company_id: string }
+type CompanySection = { company: Company; data: Listing[] }
+// The 16 point gap the hiring home's blocks had as children of one s.content scroll view.
+const BlockGap = () => <View style={{ height: 16 }} />
 
 export const EmployerHome = memo(function EmployerHome({ active, top, signIn }: { active: boolean; top: number; signIn: () => void }) {
-  const scroller = useRef<ScrollView>(null)
-  useEffect(() => { if (active && top) scroller.current?.scrollTo({ y: 0, animated: true }) }, [top])
+  const scroller = useRef<SectionList<Listing, CompanySection>>(null)
+  useEffect(() => { if (active && top) scroller.current?.getScrollResponder()?.scrollTo({ y: 0, animated: true }) }, [top])
   const { session, loading } = useAccount()
   const [companies, setCompanies] = useState<Company[]>([])
   const [listings, setListings] = useState<Listing[]>([])
@@ -42,26 +45,30 @@ export const EmployerHome = memo(function EmployerHome({ active, top, signIn }: 
     })()
     return () => { live = false }
   }, [active, session?.user.id, reload])
+  // One section per company, so long vacancy lists virtualize card by card.
+  const sections = useMemo<CompanySection[]>(() => companies.map(company => ({ company, data: listings.filter(l => l.company_id === company.id) })), [companies, listings])
   if (loading || (busy && !companies.length && !error)) return <View style={s.list}><Skeletons /></View>
   if (!session) return <Empty icon="person-circle-outline" title="Sign in to hire" body="Sign in with your employer account to see your companies and vacancies here."><Button title="Sign in" onPress={signIn} /></Empty>
   if (error) return <Empty icon="cloud-offline-outline" title="We couldn't load your employer view" body={error}><Button title="Try again" onPress={() => setReload(x => x + 1)} /></Empty>
   if (!companies.length) return <Empty icon="briefcase-outline" title="No company here yet" body="This account has no company on JobLinks yet. Post your first vacancy on the JobLinks website and your company and vacancies will appear here."><Button title="Post a job on the website" onPress={() => website('/employers')} /></Empty>
-  return <ScrollView ref={scroller} contentContainerStyle={s.content}>
-    <Text style={s.eyebrow}>EMPLOYER</Text>
-    <Text style={s.h1}>Your hiring home.</Text>
-    <Text style={s.body}>Your companies and vacancies, live from JobLinks. Posting, editing and applicant management happen on the website.</Text>
-    <Button title="Manage on the website" onPress={() => website('/my-listings')} />
-    {companies.map(company => {
-      const vacancies = listings.filter(l => l.company_id === company.id)
-      return <View key={company.id} style={{ gap: 12 }}>
-        <Text style={s.h2}>{company.company_name}</Text>
-        {vacancies.length ? vacancies.map(listing => <View key={listing.id} style={s.card}>
-          <Text style={s.cardTitle}>{listing.title}</Text>
-          <Text style={s.pillText}>{listing.status.replaceAll('_', ' ')}</Text>
-        </View>) : <Text style={s.body}>No vacancies posted yet.</Text>}
-      </View>
-    })}
-  </ScrollView>
+  // Spacing mirrors the old single scroll view: 16 between blocks, 12 inside a company block.
+  return <SectionList ref={scroller} sections={sections} keyExtractor={listing => listing.id}
+    contentContainerStyle={[s.content, { gap: 0 }]} stickySectionHeadersEnabled={false}
+    initialNumToRender={6} maxToRenderPerBatch={5} windowSize={7}
+    ListHeaderComponent={<View style={{ gap: 16 }}>
+      <Text style={s.eyebrow}>EMPLOYER</Text>
+      <Text style={s.h1}>Your hiring home.</Text>
+      <Text style={s.body}>Your companies and vacancies, live from JobLinks. Posting, editing and applicant management happen on the website.</Text>
+      <Button title="Manage on the website" onPress={() => website('/my-listings')} />
+    </View>}
+    renderSectionHeader={({ section }) => <><BlockGap /><Text style={[s.h2, { marginBottom: 12 }]}>{section.company.company_name}</Text></>}
+    renderItem={({ item: listing }) => <View style={s.card}>
+      <Text style={s.cardTitle}>{listing.title}</Text>
+      <Text style={s.pillText}>{listing.status.replaceAll('_', ' ')}</Text>
+    </View>}
+    ItemSeparatorComponent={CardGap}
+    renderSectionFooter={({ section }) => section.data.length ? null : <Text style={s.body}>No vacancies posted yet.</Text>}
+  />
 })
 
 type Candidate = {
@@ -91,12 +98,17 @@ export const BrowseCandidates = memo(function BrowseCandidates({ active, top, si
   const list = useRef<FlatList<Candidate>>(null)
   const [result, setResult] = useState<{ userId: string; profiles: Candidate[] } | null>(null)
   const [search, setSearch] = useState('')
+  const [keyword, setKeyword] = useState('') // The search, settled for 250ms, that filtering uses.
   const [busy, setBusy] = useState(true)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
   useStaleRefresh(active, () => setReload(x => x + 1))
   useEffect(() => { if (active && top) list.current?.scrollToOffset({ offset: 0, animated: true }) }, [top])
-  useEffect(() => { setResult(null); setSearch(''); setError('') }, [userId])
+  useEffect(() => { setResult(null); setSearch(''); setKeyword(''); setError('') }, [userId])
+  useEffect(() => {
+    const settle = setTimeout(() => setKeyword(search.trim().toLowerCase()), 250)
+    return () => clearTimeout(settle)
+  }, [search])
   useEffect(() => {
     if (!active || !userId) return
     let live = true
@@ -123,19 +135,19 @@ export const BrowseCandidates = memo(function BrowseCandidates({ active, top, si
     })()
     return () => { live = false }
   }, [active, userId, reload])
-  if (loading) return <View style={s.list}><Skeletons /></View>
-  if (!session) return <Empty icon="person-circle-outline" title="Sign in to hire" body="Sign in with your employer account to browse candidates here."><Button title="Sign in" onPress={signIn} /></Empty>
-  const profiles = result && result.userId === userId ? result.profiles : []
+  const profiles = result && result.userId === userId ? result.profiles : null
   // The web's case-insensitive substring matching, extended to its safe profile fields.
   // This clone has no server-side CV matching API; never download CVs to search them.
-  const keyword = search.trim().toLowerCase()
-  const filtered = profiles.filter(profile => !keyword || [profile.first_name, profile.last_name,
+  const filtered = useMemo(() => (profiles ?? []).filter(profile => !keyword || [profile.first_name, profile.last_name,
     profile.bio, profile.location, profile.education, ...(profile.skills || []),
-    profile.experience_years?.toString()].some(value => value?.toLowerCase().includes(keyword)))
+    profile.experience_years?.toString()].some(value => value?.toLowerCase().includes(keyword))), [profiles, keyword])
+  if (loading) return <View style={s.list}><Skeletons /></View>
+  if (!session) return <Empty icon="person-circle-outline" title="Sign in to hire" body="Sign in with your employer account to browse candidates here."><Button title="Sign in" onPress={signIn} /></Empty>
   return <FlatList ref={list} data={error ? [] : filtered} keyExtractor={item => item.id}
     renderItem={({ item }) => <CandidateCard candidate={item} />} contentContainerStyle={s.list} ItemSeparatorComponent={CardGap}
     keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
-    refreshing={busy && !!profiles.length} onRefresh={() => setReload(x => x + 1)}
+    initialNumToRender={6} maxToRenderPerBatch={5} windowSize={7}
+    refreshing={busy && !!profiles?.length} onRefresh={() => setReload(x => x + 1)}
     ListHeaderComponent={<View style={{ gap: 12, marginBottom: 16 }}>
       <Text style={s.eyebrow}>EMPLOYER</Text><Text style={s.h1}>Browse Candidates</Text>
       <Text style={s.body}>Discover talent across Antigua and Barbuda.</Text>

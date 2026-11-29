@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { BackHandler, Image, Keyboard, Platform, Text, View } from 'react-native'
+import { Animated, BackHandler, Image, Keyboard, Platform, Text, View } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import * as SecureStore from 'expo-secure-store'
 import * as SplashScreen from 'expo-splash-screen'
@@ -12,6 +12,7 @@ import { AccountScreen, LibraryScreen } from './src/AccountScreens'
 import { BrowseCandidates, EmployerHome } from './src/EmployerScreens'
 import { Button, C, Empty, Icon, Press, s, ToastHost, ToastProvider, useToast } from './src/ui'
 import * as push from './src/notifications'
+import * as haptics from './src/haptics'
 import type { Job } from './src/jobs'
 
 SplashScreen.preventAutoHideAsync().catch(() => {})
@@ -102,6 +103,21 @@ function OptInCard({ visible }: { visible: boolean }) {
   </View>
 }
 
+/**
+ * A kept-mounted tab pane. Inactive panes stay display none so their state survives;
+ * a pane that becomes active fades in instead of cutting.
+ */
+function FadePane({ active, children }: { active: boolean; children: ReactNode }) {
+  const opacity = useRef(new Animated.Value(0)).current
+  useEffect(() => {
+    if (!active) { opacity.setValue(0); return }
+    const fade = Animated.timing(opacity, { toValue: 1, duration: 180, useNativeDriver: true })
+    fade.start()
+    return () => fade.stop()
+  }, [active, opacity])
+  return <Animated.View style={{ flex: 1, display: active ? 'flex' : 'none', opacity }}>{children}</Animated.View>
+}
+
 type Mode = 'seeker' | 'employer'
 const MODE_KEY = 'app-mode'
 const modeMemory = new Map<string, string>()
@@ -152,17 +168,19 @@ function Shell() {
   }, [tab, displayMode, chooseMode])
   function pressTab(id: TabId) {
     Keyboard.dismiss()
+    haptics.select()
     if (id === tab) setTop(v => v + 1)
     else setTab(id)
   }
   function pressEmployerTab(id: EmployerTabId) {
     Keyboard.dismiss()
+    haptics.select()
     if (id === employerTab) setEmployerTop(v => v + 1)
     else setEmployerTab(id)
   }
-  const employerPane = (id: EmployerTabId, screen: ReactNode) => employerVisited.current.has(id) && <View key={id} style={{ flex: 1, display: employerTab === id ? 'flex' : 'none' }}>{screen}</View>
+  const employerPane = (id: EmployerTabId, screen: ReactNode) => employerVisited.current.has(id) && <FadePane key={id} active={employerTab === id}>{screen}</FadePane>
   const employerActive = (id: EmployerTabId) => displayMode === 'employer' && employerTab === id
-  const pane = (id: TabId, screen: ReactNode) => visited.current.has(id) && <View key={id} style={{ flex: 1, display: tab === id ? 'flex' : 'none' }}>{screen}</View>
+  const pane = (id: TabId, screen: ReactNode) => visited.current.has(id) && <FadePane key={id} active={tab === id}>{screen}</FadePane>
   return <SafeAreaView style={s.screen} edges={['top']}>
     <StatusBar style="dark" />
     <View style={[s.row, { alignItems: 'flex-start', paddingHorizontal: 16, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: C.line }]}>
@@ -177,10 +195,10 @@ function Shell() {
       </Press>
       <View style={{ flex: 1 }} />
       <View style={{ flexDirection: 'row', backgroundColor: C.wash, borderRadius: 30, padding: 3, alignSelf: 'center' }}>
-        <Press accessibilityRole="tab" accessibilityState={{ selected: displayMode === 'seeker' }} onPress={() => chooseMode('seeker')} hitSlop={2} style={{ paddingVertical: 6, paddingHorizontal: 10, borderRadius: 30, backgroundColor: displayMode === 'seeker' ? C.teal : 'transparent' }}>
+        <Press accessibilityRole="tab" accessibilityState={{ selected: displayMode === 'seeker' }} onPress={() => { haptics.select(); chooseMode('seeker') }} hitSlop={2} style={{ paddingVertical: 6, paddingHorizontal: 10, borderRadius: 30, backgroundColor: displayMode === 'seeker' ? C.teal : 'transparent' }}>
           <Text style={{ fontSize: 12, fontWeight: '700', color: displayMode === 'seeker' ? C.white : C.teal }}>Job seeker</Text>
         </Press>
-        <Press accessibilityRole="tab" accessibilityState={{ selected: displayMode === 'employer' }} onPress={() => chooseMode('employer')} hitSlop={2} style={{ paddingVertical: 6, paddingHorizontal: 10, borderRadius: 30, backgroundColor: displayMode === 'employer' ? C.teal : 'transparent' }}>
+        <Press accessibilityRole="tab" accessibilityState={{ selected: displayMode === 'employer' }} onPress={() => { haptics.select(); chooseMode('employer') }} hitSlop={2} style={{ paddingVertical: 6, paddingHorizontal: 10, borderRadius: 30, backgroundColor: displayMode === 'employer' ? C.teal : 'transparent' }}>
           <Text style={{ fontSize: 12, fontWeight: '700', color: displayMode === 'employer' ? C.white : C.teal }}>Employer</Text>
         </Press>
       </View>

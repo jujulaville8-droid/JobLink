@@ -5,6 +5,7 @@ import { api, SITE, SLOW_TIMEOUT } from './client'
 import { useAccount, useMarks } from './Auth'
 import { getJobs, hasSalary, isClosed, PAGE_SIZE, posted, salary, types, type Job } from './jobs'
 import { Button, C, CardGap, Empty, Field, Icon, KeyboardArea, Press, s, Skeletons, ToastHost, useStaleRefresh, useToast } from './ui'
+import * as haptics from './haptics'
 
 const statuses: Record<string, { label: string; color: string; text: string }> = {
   applied: { label: 'Applied', color: C.line, text: C.ink },
@@ -209,6 +210,7 @@ export function JobDetail({ job, close, signIn, viewApplications, onChanged }: {
     try {
       const result = await api<{ saved?: boolean }>('jobs/save', { job_id: id, saved: !saved })
       marks.markSaved(id, !!result.saved)
+      haptics.tap()
       toast(result.saved ? 'Saved for later' : 'Removed from saved')
       onChanged()
     } catch (e) { if (openJob.current?.id === id) setError((e as Error).message) }
@@ -218,7 +220,7 @@ export function JobDetail({ job, close, signIn, viewApplications, onChanged }: {
     const id = shown!.id
     Keyboard.dismiss()
     setBusy('apply'); setError('')
-    const sent = () => { marks.markApplied(id); onChanged(); if (openJob.current?.id === id) setStep('sent') }
+    const sent = () => { haptics.success(); marks.markApplied(id); onChanged(); if (openJob.current?.id === id) setStep('sent') }
     try {
       await api('jobs/apply', { job_id: id, cover_letter_text: letter.trim() }, SLOW_TIMEOUT)
       sent()
