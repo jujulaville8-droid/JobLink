@@ -14,6 +14,31 @@ import GlassShell from "@/components/dashboard/GlassShell";
 import DashboardStyleButton from "@/components/dashboard/DashboardStyleButton";
 import { VerifiedFlagProvider } from "@/components/verification/VerifiedFlag";
 
+/** The phone tab bar in the glass frame: the five pages each kind of account uses most. */
+function shellTabs(role: string) {
+  if (role === "admin") return [
+    { href: "/dashboard", label: "Home", icon: "home" },
+    { href: "/admin/approvals", label: "Approvals", icon: "check-circle" },
+    { href: "/admin/applications", label: "Applications", icon: "file-text" },
+    { href: "/admin/users", label: "Users", icon: "users" },
+    { href: "/admin/inbox", label: "Inbox", icon: "mail" },
+  ];
+  if (role === "employer") return [
+    { href: "/dashboard", label: "Home", icon: "home" },
+    { href: "/my-listings", label: "Listings", icon: "list" },
+    { href: "/post-job", label: "Post a job", icon: "plus-circle" },
+    { href: "/messages", label: "Inbox", icon: "mail" },
+    { href: "/settings", label: "Settings", icon: "settings" },
+  ];
+  return [
+    { href: "/dashboard", label: "Home", icon: "home" },
+    { href: "/jobs", label: "Jobs", icon: "search" },
+    { href: "/applications", label: "Applied", icon: "briefcase" },
+    { href: "/messages", label: "Messages", icon: "message-circle" },
+    { href: "/profile", label: "Profile", icon: "user" },
+  ];
+}
+
 export default async function DashboardLayout({
   children,
 }: {
@@ -70,14 +95,14 @@ export default async function DashboardLayout({
   const isAdmin = userData.is_admin === true;
   if (await glassDashboardActive(role, isAdmin)) {
     const sections = [
-      { title: role === "admin" ? "Admin" : "Employer", links: navLinks },
+      { title: role === "admin" ? "Admin" : role === "employer" ? "Employer" : "Job search", links: navLinks },
       ...(nav.admin ? [{ title: "Admin tools", links: nav.admin.filter((link) => link.href !== "/dashboard").map(decorateLink) }] : []),
     ];
     return (
       <>
         {/* The site header, footer and mobile tab bar give way to the dashboard's own top bar and sidebar. */}
         <style>{"[data-site-chrome]{display:none!important}#main-content{padding-bottom:0!important}"}</style>
-        <GlassShell sections={sections} workspace={role === "admin" ? "Admin" : "Employer dashboard"}>
+        <GlassShell sections={sections} tabs={shellTabs(role)} workspace={role === "admin" ? "Admin" : role === "employer" ? "Employer dashboard" : "Job seeker"}>
           <VerifiedFlagProvider enabled={verified}>{children}</VerifiedFlagProvider>
         </GlassShell>
         <PresenceHeartbeat />

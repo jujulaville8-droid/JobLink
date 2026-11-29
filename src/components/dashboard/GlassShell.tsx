@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { ViewTransition, useEffect, useState, type ReactNode } from 'react'
 import {
-  AlertTriangle, BarChart3, Bookmark, Building2, CheckCircle2, FileText, Inbox, Layers, LayoutGrid, List, LogOut,
+  AlertTriangle, BarChart3, Bookmark, Briefcase, Home, MessageCircle, Building2, CheckCircle2, FileText, Inbox, Layers, LayoutGrid, List, LogOut,
   Mail, Menu, PlusCircle, Search, Send, Settings, Shield, Star, User, Users, X, type LucideIcon,
 } from 'lucide-react'
 import { glassWorkspaceStyles } from '@/components/ui/adjustable-glass-dashboard'
@@ -15,12 +15,14 @@ import GlassAccountMenu from './GlassAccountMenu'
 import { glassTheme } from './glass-theme'
 
 const ICONS: Record<string, LucideIcon> = {
-  grid: LayoutGrid, list: List, 'bar-chart': BarChart3, mail: Mail, settings: Settings, star: Star, user: User,
+  grid: LayoutGrid, home: Home, briefcase: Briefcase, 'message-circle': MessageCircle, list: List, 'bar-chart': BarChart3, mail: Mail, settings: Settings, star: Star, user: User,
   'file-text': FileText, search: Search, bookmark: Bookmark, bell: Inbox, shield: Shield, users: Users,
   building: Building2, 'check-circle': CheckCircle2, 'alert-triangle': AlertTriangle, send: Send, 'plus-circle': PlusCircle,
 }
 
 export interface ShellSection { title: string; links: (DashboardLink & { badge?: ReactNode })[] }
+/** The phone tab bar: up to five of the most used pages. */
+export interface ShellTab { href: string; label: string; icon: string }
 
 /** Which link is the page you are on: the longest matching href wins, so /admin never lights up on /admin/users. */
 function activeHref(pathname: string, sections: ShellSection[]): string | null {
@@ -39,10 +41,11 @@ function activeHref(pathname: string, sections: ShellSection[]): string | null {
  * pages. Page content scrolls with the window as before, so sticky headers and
  * dialogs inside pages keep working.
  */
-export default function GlassShell({ sections, workspace, children }: { sections: ShellSection[]; workspace: string; children: ReactNode }) {
+export default function GlassShell({ sections, workspace, tabs = [], children }: { sections: ShellSection[]; workspace: string; tabs?: ShellTab[]; children: ReactNode }) {
   const pathname = usePathname()
   const [menuOpen, setMenuOpen] = useState(false)
   const current = activeHref(pathname, sections)
+  const currentTab = activeHref(pathname, [{ title: 'tabs', links: tabs }])
 
   useEffect(() => setMenuOpen(false), [pathname])
   useEffect(() => {
@@ -93,6 +96,9 @@ export default function GlassShell({ sections, workspace, children }: { sections
   // sidebar, menu). Page content sits outside them and keeps the site's own styles.
   const chrome = { ...glassTheme, '--gw-blur': '22px', '--gw-opacity': 0.55, '--gw-saturation': 1.15, '--gw-tint': '#ffffff', '--gw-edge': 0.7 } as React.CSSProperties
 
+  // The resume builder is a full-screen editor of its own.
+  if (pathname === '/profile/cv') return <div className="w-full min-w-0">{children}</div>
+
   return (
     <div className="gw-shell">
       <style>{glassWorkspaceStyles + shellStyles}</style>
@@ -127,6 +133,21 @@ export default function GlassShell({ sections, workspace, children }: { sections
           </ViewTransition>
         </main>
       </div>
+      {tabs.length > 0 && (
+        <div className="gw-root gw-chrome gw-chrome-tabs" data-theme="light" style={chrome}>
+          <nav className="gw-tabbar gw-glass" aria-label="Quick links">
+            {tabs.map((tab) => {
+              const Icon = ICONS[tab.icon] ?? LayoutGrid
+              return (
+                <Link key={tab.href} href={tab.href} className="gw-tab" aria-current={tab.href === currentTab ? 'page' : undefined}>
+                  <Icon size={20} strokeWidth={1.8} aria-hidden="true" />
+                  <span>{tab.label}</span>
+                </Link>
+              )
+            })}
+          </nav>
+        </div>
+      )}
     </div>
   )
 }
@@ -226,7 +247,50 @@ const shellStyles = `
     animation: none;
   }
 }
+.gw-root.gw-chrome-tabs {
+  display: none;
+}
+.gw-tabbar {
+  display: flex;
+  justify-content: space-around;
+  gap: 2px;
+  padding: 6px;
+  border-radius: 22px;
+}
+.gw-tab {
+  flex: 1;
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 7px 2px;
+  border-radius: 16px;
+  font-size: 11px !important;
+  font-weight: 500;
+  text-decoration: none;
+  color: var(--gw-muted) !important;
+  min-width: 0;
+}
+.gw-tab span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.gw-tab[aria-current] {
+  color: var(--gw-accent) !important;
+  background: var(--gw-rail-active);
+  font-weight: 600;
+}
 @media (max-width: 1050px) {
+  .gw-root.gw-chrome-tabs {
+    display: block;
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    z-index: 45;
+  }
   .gw-shell {
     padding: 12px 12px 90px;
   }

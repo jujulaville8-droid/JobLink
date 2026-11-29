@@ -6,6 +6,7 @@ import type { EmployerGlassData } from '@/lib/glass-dashboard/employer'
 import { chartPeriods, recentDays } from '@/lib/glass-dashboard/shared'
 import { dashboardNav } from '@/lib/dashboard-nav'
 import GlassShell from '@/components/dashboard/GlassShell'
+import SeekerHome from '@/components/dashboard/SeekerHome'
 import { verifiedPreviewEnabled } from '@/lib/verification/preview'
 
 export const dynamic = 'force-dynamic'
@@ -87,6 +88,34 @@ export default async function DashboardPreviewPage({ searchParams }: { searchPar
   const { role, page } = await searchParams
   const hideSite = <style>{'[data-site-chrome]{display:none!important}#main-content{padding-bottom:0!important}'}</style>
   const options = { isAdmin: true, billing: true, verified: false, glassAdmin: true }
+  if (role === 'seeker') {
+    const nav = dashboardNav({ ...options, isAdmin: false, role: 'seeker' })
+    const tabs = [
+      { href: '/dashboard', label: 'Home', icon: 'home' }, { href: '/jobs', label: 'Jobs', icon: 'search' },
+      { href: '/applications', label: 'Applied', icon: 'briefcase' }, { href: '/messages', label: 'Messages', icon: 'message-circle' },
+      { href: '/profile', label: 'Profile', icon: 'user' },
+    ]
+    return <>{hideSite}<GlassShell workspace="Job seeker" sections={[{ title: 'Job search', links: nav.main }]} tabs={tabs}>
+      <SeekerHome data={{
+        firstName: 'Kerisha', completion: 71, missing: ['Skills', 'Phone number'],
+        nextStep: { title: 'Finish your profile: 2 things left', detail: 'Add skills, phone number. Employers look at your profile first.', href: '#', action: 'Finish my profile' },
+        applications: [
+          { id: 'a1', jobId: null, title: 'Front Desk Agent', employer: 'Harbour Grill', status: 'Interview', tone: 'good', date: 'Today' },
+          { id: 'a2', jobId: null, title: 'Cashier', employer: 'Island Mart', status: 'Sent', tone: 'sent', date: 'Yesterday' },
+          { id: 'a3', jobId: null, title: 'Bartender', employer: 'Sea Breeze Resort', status: 'On hold', tone: 'wait', date: 'Nov 24' },
+          { id: 'a4', jobId: null, title: 'Receptionist', employer: 'A confidential employer', status: 'Not selected', tone: 'closed', date: 'Nov 18' },
+        ],
+        totalApplications: 6, interviews: 1,
+        jobs: [
+          { id: 'j1', title: 'Line Cook', employer: 'Harbour Grill', location: "St John's", jobType: 'Full time', posted: 'Today', logo: null },
+          { id: 'j2', title: 'Sales Associate', employer: 'Island Mart', location: 'Jolly Harbour', jobType: 'Part time', posted: 'Today', logo: null },
+          { id: 'j3', title: 'Housekeeper', employer: 'Sea Breeze Resort', location: 'Dickenson Bay', jobType: 'Seasonal', posted: 'Yesterday', logo: null },
+          { id: 'j4', title: 'Bank Teller', employer: 'Eastern Caribbean Bank', location: "St John's", jobType: 'Full time', posted: 'Nov 27', logo: null },
+        ],
+        saved: 3, unread: 1, alerts: 0,
+      }} />
+    </GlassShell></>
+  }
   if (role === 'admin') {
     const nav = dashboardNav({ ...options, role: 'admin' })
     return <>{hideSite}<GlassShell workspace="Admin" sections={[{ title: 'Admin', links: nav.main }]}><AdminGlassDashboard data={adminSample()} actions={<>

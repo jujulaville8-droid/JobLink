@@ -23,7 +23,13 @@ mobile tab bar are hidden on those pages. Page content keeps its own styles.
 
 **Classic view** on the dashboard home sets the `jl_dashboard=classic` cookie in
 that browser; the classic sidebar then offers **Use the new dashboard** to switch
-back. Job seekers always keep the classic layout.
+back.
+
+Job seekers get it too, with their own home (`src/components/dashboard/SeekerHome.tsx`,
+data from `src/lib/glass-dashboard/seeker.ts`): job search first, the one next
+step that helps most (finish the profile, add a resume, turn on alerts), where
+each application stands in plain words, new jobs and large shortcuts. On phones
+every account gets a glass tab bar along the bottom with its five most used pages.
 
 ## What it shows
 
