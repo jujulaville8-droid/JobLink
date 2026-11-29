@@ -46,7 +46,7 @@ function activeHref(pathname: string, sections: ShellSection[]): string | null {
 export default function GlassShell({ sections, workspace, tabs = [], action, children }: { sections: ShellSection[]; workspace: string; tabs?: ShellTab[]; action?: DashboardLink; children: ReactNode }) {
   const ActionIcon = action ? ICONS[action.icon] ?? Search : null
   const pathname = usePathname()
-  const { isPending, beginNavigation } = useNavigationFeedback()
+  const { isPending, pendingHref, beginNavigation, prefetch } = useNavigationFeedback()
   const [menuOpen, setMenuOpen] = useState(false)
   const drawerRef = useRef<HTMLDialogElement>(null)
   const drawerId = useId()
@@ -55,9 +55,15 @@ export default function GlassShell({ sections, workspace, tabs = [], action, chi
 
   useEffect(() => { drawerRef.current?.close() }, [pathname])
 
+  // Start loading a page as soon as the pointer rests on its link (or a finger
+  // touches it), so it is usually ready by the time the click lands.
+  const warm = (href: string) => { if (href !== pathname) prefetch(href) }
   const navigationProps = (href: string) => ({
     'aria-busy': isPending(href) || undefined,
     onClick: (event: React.MouseEvent<HTMLAnchorElement>) => beginNavigation(event, href),
+    onMouseEnter: () => warm(href),
+    onFocus: () => warm(href),
+    onTouchStart: () => warm(href),
   })
 
   const nav = (drawer: boolean) => (
@@ -108,6 +114,8 @@ export default function GlassShell({ sections, workspace, tabs = [], action, chi
   return (
     <div className="gw-shell">
       <div className="gw-shell-wash" aria-hidden="true" />
+      {/* A thin bar the moment a link is clicked, until the next page shows. */}
+      <div className="gw-progress" data-active={pendingHref ? true : undefined} aria-hidden="true" />
       <div className="gw-root gw-chrome gw-chrome-top" data-theme="light" style={chrome}>
         <header className="gw-topbar gw-glass">
           <button type="button" className="gw-icon-button gw-menu-button" aria-label="Open menu" aria-expanded={menuOpen} aria-controls={drawerId} aria-haspopup="dialog" onClick={() => { drawerRef.current?.showModal(); setMenuOpen(true) }}>
