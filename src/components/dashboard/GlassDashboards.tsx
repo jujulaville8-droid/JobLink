@@ -12,7 +12,7 @@ export function EmployerGlassDashboard({ data, actions, banner }: { data: Employ
   return (
     <GlassWorkspace
       brand="JobLink"
-      userName={data.companyName}
+      userName={data.greetingName ?? undefined}
       valueFormat="number"
       showGlassControls={false}
       showThemeToggle={false}

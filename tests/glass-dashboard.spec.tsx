@@ -9,9 +9,11 @@ import { applicantName } from '@/lib/glass-dashboard/employer'
 import GlassWorkspace from '@/components/ui/adjustable-glass-dashboard'
 
 describe('glass dashboard switch', () => {
-  it('is off unless GLASS_DASHBOARD says otherwise', () => {
-    expect(glassDashboardFor(true, undefined)).toBe(false)
+  it('is on for everyone unless GLASS_DASHBOARD says otherwise', () => {
+    expect(glassDashboardFor(false, undefined)).toBe(true)
+    expect(glassDashboardFor(false, '')).toBe(true)
     expect(glassDashboardFor(true, 'off')).toBe(false)
+    expect(glassDashboardFor(false, ' OFF ')).toBe(false)
     expect(glassDashboardFor(true, 'admins')).toBe(true)
     expect(glassDashboardFor(false, 'admins')).toBe(false)
     expect(glassDashboardFor(false, 'all')).toBe(true)

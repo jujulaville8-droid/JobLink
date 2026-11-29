@@ -40,6 +40,8 @@ import SavedJobsPage from '@/app/(dashboard)/saved/page';
 import { TemplateSender } from '@/components/AdminEmailSender';
 
 beforeEach(() => {
+  // These tests cover the classic employer dashboard (GLASS_DASHBOARD=off).
+  vi.stubEnv('GLASS_DASHBOARD', 'off');
   const job = {
     id: 'job', company_id: 'company', title: 'Cook', status: 'active',
     description: 'Application deadline: October 3, 2026. Work Saturdays only. Email jobs@example.com to apply.',

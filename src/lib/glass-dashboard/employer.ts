@@ -14,6 +14,8 @@ export interface GlassPeriod { id: string; label: string; description?: string; 
 
 export interface EmployerGlassData {
   companyName: string
+  /** The trimmed company name for the greeting, or null to show no name. */
+  greetingName: string | null
   monthLabel: string
   applicantsThisMonth: number
   applicantsChange: number | null
@@ -159,6 +161,7 @@ export async function loadEmployerGlass(
   const applicantsThisMonth = thisMonth.count ?? 0
   return {
     companyName: company.company_name?.trim() || 'your company',
+    greetingName: company.company_name?.trim() || null,
     monthLabel: month.label,
     applicantsThisMonth,
     applicantsChange: change(applicantsThisMonth, lastMonth.count ?? 0),

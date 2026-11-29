@@ -15,6 +15,7 @@ function employerSample(): EmployerGlassData {
   const { dates } = recentDays(30)
   return {
     companyName: 'Harbour Grill',
+    greetingName: 'Harbour Grill',
     monthLabel: 'November 2026',
     applicantsThisMonth: 47,
     applicantsChange: 18,
