@@ -92,7 +92,6 @@ export default function HomePage({
             Your next chapter{" "}
             <span>starts here.</span>
           </h1>
-          <span className="home-coral-stroke hero-stroke" />
           <p className="home-hero-description">
             Find work. Meet local employers. Build your future
             in Antigua &amp; Barbuda.

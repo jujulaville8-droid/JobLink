@@ -7,6 +7,7 @@ import UnreadBadge from "@/components/messaging/UnreadBadge";
 import PendingApprovalsBadge from "@/components/PendingApprovalsBadge";
 import { verificationEnabled } from "@/lib/verification/server";
 import { employerBillingEnabled } from "@/lib/employer-billing/config";
+import { glassDashboardFor } from "@/lib/glass-dashboard/shared";
 import { VerifiedFlagProvider } from "@/components/verification/VerifiedFlag";
 
 const seekerLinks = [
@@ -90,7 +91,9 @@ export default async function DashboardLayout({
   const employerNav = billing
     ? [...employerLinks.slice(0, 3), { href: "/billing", label: "Billing", icon: "star" }, ...employerLinks.slice(3)]
     : employerLinks;
+  // The glass admin overview lives at /admin while GLASS_DASHBOARD shows it to admins.
   const adminNav = [
+    ...(glassDashboardFor(true) && role !== "admin" ? [{ href: "/admin", label: "Admin overview", icon: "grid" }] : []),
     ...adminLinks,
     ...(billing ? [{ href: "/admin/employer-billing", label: "Employer billing", icon: "star" }] : []),
     ...(verified ? [{ href: "/admin/verifications", label: "Verifications", icon: "shield" }] : []),

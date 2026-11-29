@@ -1,0 +1,95 @@
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
+import { AdminGlassDashboard, EmployerGlassDashboard } from '@/components/dashboard/GlassDashboards'
+import type { AdminGlassData } from '@/lib/glass-dashboard/admin'
+import type { EmployerGlassData } from '@/lib/glass-dashboard/employer'
+import { chartPeriods, recentDays } from '@/lib/glass-dashboard/shared'
+import { verifiedPreviewEnabled } from '@/lib/verification/preview'
+
+export const dynamic = 'force-dynamic'
+export const metadata = { title: 'Dashboard preview', robots: { index: false, follow: false } }
+
+const wave = (base: number, step: number, n = 30) => Array.from({ length: n }, (_, i) => Math.round(base + step * i + (i % 3) * step * 2))
+
+function employerSample(): EmployerGlassData {
+  const { dates } = recentDays(30)
+  return {
+    companyName: 'Harbour Grill',
+    monthLabel: 'November 2026',
+    applicantsThisMonth: 47,
+    applicantsChange: 18,
+    periods: chartPeriods(dates, wave(60, 3), wave(2, 0.2), 'Sample data.'),
+    viewsRecorded: true,
+    applicants: [
+      { id: '1', name: 'Kerisha J.', category: 'Applicant', date: 'Today', status: 'New', display: 'Front Desk Agent', href: '#' },
+      { id: '2', name: 'Marlon B.', category: 'Applicant', date: 'Today', status: 'New', display: 'Line Cook', href: '#' },
+      { id: '3', name: 'Tanisha R.', category: 'Applicant', date: 'Yesterday', status: 'Interview', display: 'Front Desk Agent', href: '#' },
+      { id: '4', name: 'Devon S.', category: 'Applicant', date: 'Nov 26', status: 'On hold', display: 'Bartender', href: '#' },
+      { id: '5', name: 'Alicia P.', category: 'Applicant', date: 'Nov 25', status: 'Not selected', display: 'Line Cook', href: '#' },
+    ],
+    jobs: [
+      { id: 'a', name: 'Front Desk Agent', saved: 21, target: 21, note: '21 applicants', caption: 'Spotlight until Dec 3', href: '#', color: '#e8973e' },
+      { id: 'b', name: 'Line Cook', saved: 14, target: 21, note: '14 applicants', caption: 'Posted Nov 4', href: '#' },
+      { id: 'c', name: 'Bartender', saved: 12, target: 21, note: '12 applicants', caption: 'Posted Nov 11', href: '#' },
+    ],
+    breakdown: [
+      { label: 'Front Desk Agent', value: 21, category: 'Job' },
+      { label: 'Line Cook', value: 14, category: 'Job' },
+      { label: 'Bartender', value: 12, category: 'Job' },
+    ],
+    plan: { name: 'Free plan', detail: 'Spotlight a job from EC$125', href: '#' },
+    notifications: [
+      { id: 'n1', title: '2 new applicants', detail: 'Front Desk Agent', href: '#' },
+      { id: 'n2', title: '1 unread message', href: '#' },
+      { id: 'n3', title: 'Your company profile is 67% complete', detail: 'Add: Logo, Website', href: '#' },
+    ],
+  }
+}
+
+function adminSample(): AdminGlassData {
+  const { dates } = recentDays(30)
+  return {
+    monthLabel: 'November 2026',
+    signupsThisMonth: 447,
+    signupsChange: 12,
+    periods: chartPeriods(dates, wave(18, 0.6), wave(1, 0.1), 'Sample data.'),
+    queue: [
+      { id: 'q1', name: 'Line Cook · Harbour Grill', category: 'Job', date: 'Today', status: 'Pending', display: 'Approve', href: '#' },
+      { id: 'q2', name: '1 Spotlight to schedule or put live', category: 'Spotlight', date: 'Now', status: 'Pending', display: 'Open', href: '#' },
+      { id: 'q3', name: 'New employer · Mount Joy Service Centre', category: 'Employer', date: 'Yesterday', status: 'Completed', display: 'View', href: '#' },
+      { id: 'q4', name: 'New employer · Island Logistics', category: 'Employer', date: 'Nov 26', status: 'Completed', display: 'View', href: '#' },
+    ],
+    targets: [
+      { id: 'jobs', name: 'Jobs posted', saved: 64, target: 80, note: '64', caption: 'Same days last month: 80' },
+      { id: 'applications', name: 'Applications sent', saved: 690, target: 690, note: '690', caption: 'Same days last month: 610', color: '#14919b' },
+      { id: 'employers', name: 'New employers', saved: 9, target: 12, note: '9', caption: 'Same days last month: 12', color: '#e8973e' },
+    ],
+    breakdown: [
+      { label: 'Hospitality', value: 42, category: 'Job' },
+      { label: 'Retail', value: 18, category: 'Job' },
+      { label: 'Healthcare', value: 11, category: 'Job' },
+      { label: 'Other', value: 9, category: 'Job' },
+    ],
+    sales: { name: 'Spotlight and Pro', detail: '3 Spotlights this month · 1 Pro employer', href: '#' },
+    notifications: [{ id: 'a1', title: '1 Spotlight to schedule or put live', href: '#' }],
+  }
+}
+
+
+/** The glass dashboards with sample data. ?role=employer|admin. Preview only; never in production. */
+export default async function DashboardPreviewPage({ searchParams }: { searchParams: Promise<{ role?: string }> }) {
+  if (!verifiedPreviewEnabled()) notFound()
+  const { role } = await searchParams
+  if (role === 'admin') {
+    return <AdminGlassDashboard data={adminSample()} actions={<>
+      <Link href="#" className="gw-action gw-action-quiet">Classic view</Link>
+      <Link href="#" className="gw-action gw-action-outline">Employer billing</Link>
+      <Link href="#" className="gw-action gw-action-primary">Approvals</Link>
+    </>} />
+  }
+  return <EmployerGlassDashboard data={employerSample()} actions={<>
+    <Link href="#" className="gw-action gw-action-quiet">Classic view</Link>
+    <Link href="#" className="gw-action gw-action-outline">Browse candidates</Link>
+    <Link href="#" className="gw-action gw-action-primary">+ Post a job</Link>
+  </>} />
+}
