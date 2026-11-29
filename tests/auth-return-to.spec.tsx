@@ -30,7 +30,7 @@ vi.mock('next/navigation', () => {
   };
 });
 vi.mock('@/components/AuthProvider', () => ({
-  useAuth: () => ({ isAuthenticated: api.verified, isEmailVerified: api.verified, isLoading: false }),
+  useAuth: () => ({ isAuthenticated: api.verified, isEmailVerified: api.verified, isLoading: false, userRole: api.role }),
 }));
 vi.mock('@/lib/supabase/client', () => ({
   createClient: () => ({
@@ -41,7 +41,7 @@ vi.mock('@/lib/supabase/client', () => ({
 vi.mock('@/lib/supabase/server', () => ({
   createClient: async () => ({
     auth: { exchangeCodeForSession: api.exchangeCode, getUser: api.getUser, updateUser: api.updateUser },
-    from: () => ({ select: () => ({ eq: () => ({ single: api.profile }) }) }),
+    from: () => ({ select: () => ({ eq: () => ({ single: api.profile, maybeSingle: api.profile }) }) }),
   }),
 }));
 vi.mock('@/lib/supabase/admin', () => ({
@@ -55,6 +55,7 @@ vi.mock('@/lib/supabase/admin', () => ({
 
 const origin = window.location.origin;
 const applicationPath = '/jobs/123e4567-e89b-42d3-a456-426614174000/apply';
+const protectedApplicationPath = applicationPath.replace('/jobs/', '/browse-jobs/');
 const unsafeDestinations = ['https://evil.example', '//evil.example', '/\\evil.example', '/jobs\\apply'];
 
 function openAuthPage(returnTo?: string, pathname = '/login') {
@@ -100,7 +101,7 @@ afterEach(() => {
 });
 
 describe('password login return destination', () => {
-  it.each([applicationPath, `${applicationPath}?source=saved#details`, '/members'])('returns a verified user to %s', async (returnTo) => {
+  it.each([applicationPath, protectedApplicationPath, `${applicationPath}?source=saved#details`, '/members'])('returns a verified user to %s', async (returnTo) => {
     openAuthPage(returnTo);
     await submitPassword();
     await waitFor(() => expect(window.location.href).toBe(`${origin}${returnTo}`));
@@ -109,13 +110,13 @@ describe('password login return destination', () => {
   it.each(unsafeDestinations)('rejects %s and uses the seeker default', async (returnTo) => {
     openAuthPage(returnTo);
     await submitPassword();
-    await waitFor(() => expect(window.location.href).toBe(`${origin}/jobs`));
+    await waitFor(() => expect(window.location.href).toBe(`${origin}/browse-jobs`));
   });
 
   it.each(['seeker', 'employer', 'admin'])('retains the %s default without a return destination', async (role) => {
     api.userRow.mockResolvedValue({ data: { role, email_verified: true }, error: null });
     await submitPassword();
-    await waitFor(() => expect(window.location.pathname).toBe(role === 'admin' ? '/dashboard' : '/jobs'));
+    await waitFor(() => expect(window.location.pathname).toBe(role === 'admin' ? '/dashboard' : role === 'employer' ? '/jobs' : '/browse-jobs'));
   });
 });
 
@@ -150,10 +151,10 @@ describe('authenticated auth-page redirect', () => {
     await waitFor(() => expect(window.location.href).toBe(`${origin}${applicationPath}`));
   });
 
-  it.each([undefined, ...unsafeDestinations])('falls back to dashboard for return destination %s', async (returnTo) => {
+  it.each([undefined, ...unsafeDestinations])('opens Browse Jobs for an authenticated seeker when returnTo is %s', async (returnTo) => {
     openAuthPage(returnTo);
     render(<AuthRedirect>Sign-in form</AuthRedirect>);
-    await waitFor(() => expect(window.location.href).toBe(`${origin}/dashboard`));
+    await waitFor(() => expect(window.location.href).toBe(`${origin}/browse-jobs`));
   });
 
   it('keeps the reset-password form available even with a safe return destination', () => {
@@ -170,14 +171,14 @@ describe('OAuth callback return destination', () => {
     expect(await callbackDestination(applicationPath)).toBe(`${origin}${applicationPath}`);
   });
 
-  it.each(unsafeDestinations)('rejects %s and uses the profile destination', async (returnTo) => {
+  it.each(unsafeDestinations)('rejects %s and uses Browse Jobs', async (returnTo) => {
     api.profile.mockResolvedValue({ data: null, error: null });
-    expect(await callbackDestination(returnTo)).toBe(`${origin}/profile`);
+    expect(await callbackDestination(returnTo)).toBe(`${origin}/browse-jobs`);
   });
 
   it.each([
-    ['seeker', false, '/profile'],
-    ['seeker', true, '/jobs'],
+    ['seeker', false, '/browse-jobs'],
+    ['seeker', true, '/browse-jobs'],
     ['employer', false, '/company-profile'],
     ['employer', true, '/post-job'],
     ['admin', false, '/dashboard'],
@@ -185,6 +186,7 @@ describe('OAuth callback return destination', () => {
     api.role = role;
     api.profile.mockResolvedValue({ data: hasProfile ? { id: 'profile-id' } : null, error: null });
     expect(await callbackDestination()).toBe(`${origin}${destination}`);
+    if (role === "seeker") expect(api.profile).not.toHaveBeenCalled();
   });
 });
 
@@ -200,6 +202,13 @@ describe('application context at account creation', () => {
     openAuthPage(returnTo);
     render(<LoginPage />);
     expect(screen.getByRole('link', { name: 'Create one' }).getAttribute('href')).toBe('/signup');
+  });
+  it('preserves a selected job and filters through verification', async () => {
+    const listing = '/browse-jobs?q=cook&job=123e4567-e89b-42d3-a456-426614174000';
+    openAuthPage(listing);
+    api.userRow.mockResolvedValue({ data: { role: 'seeker', email_verified: false }, error: null });
+    await submitPassword();
+    await waitFor(() => expect(window.location.href).toBe(`${origin}/verify-email?returnTo=${encodeURIComponent(listing)}`));
   });
   it('preserves the application while an existing account verifies email', async () => {
     openAuthPage(applicationPath);

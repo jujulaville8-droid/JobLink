@@ -1,5 +1,7 @@
 'use client'
 
+import { postSignInDestination } from '@/lib/post-sign-in'
+
 import { Suspense, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { onboardingReturnTo, withReturnTo } from '@/lib/claim-links'
@@ -99,7 +101,7 @@ function EmployerLoginContent() {
     }
 
     console.log('[employer-login] Sign-in success, redirecting', { role: userRole })
-    window.location.href = returnTo ?? (userRole === 'admin' ? '/dashboard' : '/post-job')
+    window.location.href = postSignInDestination(userRole, returnTo, '/post-job')
   }
 
   async function handleResendVerification() {

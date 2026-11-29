@@ -1,3 +1,4 @@
+import { SEEKER_JOBS_PATH } from './post-sign-in'
 import { getApplicationReturnTo, getResumeWritingReturnTo, getSafeReturnTo } from '@/lib/return-to'
 
 // 32 random bytes encoded with base64url, without padding.
@@ -13,7 +14,8 @@ export function onboardingReturnTo(value: unknown): string | null {
   if (typeof value !== 'string') return null
   const safe = getSafeReturnTo(value)
   if (!safe) return null
-  return safe === '/members' || safe.split(/[?#]/, 1)[0] === '/jobs'
+  const pathname = safe.split(/[?#]/, 1)[0]
+  return safe === '/members' || pathname === '/jobs' || pathname === SEEKER_JOBS_PATH
     ? safe
     : claimReturnTo(safe) ?? getApplicationReturnTo(safe) ?? getResumeWritingReturnTo(safe)
 }

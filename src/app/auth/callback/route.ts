@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { withReturnTo } from '@/lib/claim-links'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getSafeReturnTo } from '@/lib/return-to'
+import { postSignInDestination } from '@/lib/post-sign-in'
 import { syncAccountVerification } from '@/lib/sync-account-verification'
 import { promoteNewOAuthEmployer } from '@/lib/promote-oauth-employer'
 
@@ -76,37 +77,17 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // Check if user has created a profile yet
-    let hasProfile = false
-    if (user && userRole !== 'admin') {
-      if (userRole === 'employer') {
-        const { data: company } = await supabase
-          .from('companies')
-          .select('id')
-          .eq('user_id', user.id)
-          .single()
-        hasProfile = !!company
-      } else {
-        const { data: seeker } = await supabase
-          .from('seeker_profiles')
-          .select('id')
-          .eq('user_id', user.id)
-          .single()
-        hasProfile = !!seeker
-      }
-    }
-
     const returnTo = getSafeReturnTo(searchParams.get('returnTo'))
-    let dest: string
-    if (returnTo) {
-      dest = returnTo
-    } else if (!hasProfile && userRole !== 'admin') {
-      // New users go to profile creation first
-      dest = userRole === 'employer' ? '/company-profile' : '/profile'
-    } else {
-      dest = userRole === 'admin' ? '/dashboard'
-        : userRole === 'employer' ? '/post-job' : '/jobs'
+    let employerDestination = '/post-job'
+    if (!returnTo && user && userRole === 'employer') {
+      const { data: company } = await supabase
+        .from('companies')
+        .select('id')
+        .eq('user_id', user.id)
+        .single()
+      if (!company) employerDestination = '/company-profile'
     }
+    const dest = postSignInDestination(userRole, returnTo, employerDestination)
 
     console.log('[auth-callback] Redirecting', { hasReturnTo: !!returnTo, role: userRole })
     return NextResponse.redirect(`${origin}${dest}`)

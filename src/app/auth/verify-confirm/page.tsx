@@ -1,5 +1,7 @@
 'use client'
 
+import { postSignInDestination } from '@/lib/post-sign-in'
+
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { claimReturnTo, onboardingReturnTo, withReturnTo } from '@/lib/claim-links'
@@ -143,14 +145,6 @@ function VerifyConfirmContent() {
       console.error('[verify-confirm] Server sync request failed', err)
     }
 
-    // New users without a profile go to profile creation first
-    let dest: string
-    if (!hasProfile) {
-      dest = userRole === 'employer' ? '/company-profile' : '/profile'
-    } else {
-      dest = userRole === 'employer' ? '/post-job' : userRole === 'admin' ? '/dashboard' : '/jobs'
-    }
-    console.log('[verify-confirm] Redirecting', { dest, role: userRole })
     setStatus('Verification complete! Redirecting...')
     const returnTo = onboardingReturnTo(searchParams.get('returnTo')) ?? claimReturnTo(user.user_metadata?.claim_return_to) ?? onboardingReturnTo(user.user_metadata?.onboarding_return_to)
     if (user.user_metadata?.claim_return_to) {
@@ -158,7 +152,7 @@ function VerifyConfirmContent() {
     }
     if (user.user_metadata?.onboarding_return_to) await createClient().auth.updateUser({ data: { onboarding_return_to: null } })
     verificationComplete.current = true
-    window.location.href = returnTo ?? dest
+    window.location.href = postSignInDestination(userRole, returnTo, hasProfile ? "/post-job" : "/company-profile")
   }
 
   useEffect(() => {

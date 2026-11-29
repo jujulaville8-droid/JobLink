@@ -57,14 +57,16 @@ export async function updateSession(request: NextRequest, event?: NextFetchEvent
   // Members performs its own account checks and preserves its signup destination.
   const isPublic = pathname === '/' || pathname === '/employers' || pathname === '/members' || publicPaths.some(p => pathname.startsWith(p))
 
-  // Protected paths — require login, redirect to signup if not authenticated.
+  // Keep the requested dashboard listing or application through sign-in.
   // /browse-jobs is the dashboard variant; the public /jobs is open.
   const authRequiredPaths = ['/browse-jobs']
   const requiresAuth = authRequiredPaths.some(p => pathname === p || pathname.startsWith(p + '/'))
 
   if (requiresAuth && !user) {
     const url = request.nextUrl.clone()
-    url.pathname = '/signup'
+    url.pathname = '/login'
+    url.search = ''
+    url.searchParams.set('returnTo', pathname + request.nextUrl.search)
     return NextResponse.redirect(url)
   }
 

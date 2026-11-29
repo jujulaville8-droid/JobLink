@@ -3,12 +3,12 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
-import { getSafeReturnTo } from "@/lib/return-to";
+import { postSignInDestination } from "@/lib/post-sign-in";
 
 /**
  * Wraps auth pages (login, signup, forgot-password, etc.).
  *
- * Only redirects VERIFIED users away from auth pages → dashboard.
+ * Only redirects verified users away from the auth pages.
  * Does NOT redirect unverified users — the login/signup handlers manage
  * unverified state directly (sign out, show error, resend link).
  * This prevents a race condition where AuthRedirect fires before the
@@ -18,7 +18,7 @@ import { getSafeReturnTo } from "@/lib/return-to";
  * with a valid recovery session and must be allowed to set a new password.
  */
 export default function AuthRedirect({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, isEmailVerified, isLoading } = useAuth();
+  const { isAuthenticated, isEmailVerified, isLoading, userRole } = useAuth();
   const pathname = usePathname();
 
   // Never redirect away from the reset-password page — the user has a
@@ -30,10 +30,11 @@ export default function AuthRedirect({ children }: { children: React.ReactNode }
 
     // Only redirect if fully verified — don't interfere with login/signup handlers
     if (isAuthenticated && isEmailVerified) {
-      const returnTo = getSafeReturnTo(new URLSearchParams(window.location.search).get('returnTo'));
-      window.location.href = returnTo ?? '/dashboard';
+      const returnTo = new URLSearchParams(window.location.search).get("returnTo");
+      const employerDestination = pathname === "/employer/login" ? "/post-job" : pathname === "/login" ? "/jobs" : "/dashboard";
+      window.location.href = postSignInDestination(userRole ?? "seeker", returnTo, employerDestination);
     }
-  }, [isAuthenticated, isEmailVerified, isLoading, isResetPassword]);
+  }, [isAuthenticated, isEmailVerified, isLoading, isResetPassword, pathname, userRole]);
 
   // While loading auth state, show spinner (avoids flash of login form)
   if (isLoading) {

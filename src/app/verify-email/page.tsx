@@ -1,5 +1,7 @@
 'use client'
 
+import { postSignInDestination } from '@/lib/post-sign-in'
+
 import { useState, useEffect, useCallback } from 'react'
 import { claimReturnTo, onboardingReturnTo, withReturnTo } from '@/lib/claim-links'
 import { createClient } from '@/lib/supabase/client'
@@ -80,41 +82,22 @@ export default function VerifyEmailPage() {
         .eq('id', user.id)
         .single()
 
-      // User is verified — check if they have a profile, then redirect
-      console.log('[verify-email] User is verified, redirecting')
-
       const role = freshUserData?.role ?? userData?.role ?? user.user_metadata?.role ?? 'seeker'
-
-      // Check if user has created a profile yet
-      let hasProfile = false
+      let employerDestination = '/post-job'
       if (role === 'employer') {
         const { data: company } = await supabase
           .from('companies')
           .select('id')
           .eq('user_id', user.id)
           .single()
-        hasProfile = !!company
-      } else if (role !== 'admin') {
-        const { data: seeker } = await supabase
-          .from('seeker_profiles')
-          .select('id')
-          .eq('user_id', user.id)
-          .single()
-        hasProfile = !!seeker
-      }
-
-      let dest: string
-      if (!hasProfile && role !== 'admin') {
-        dest = role === 'employer' ? '/company-profile' : '/profile'
-      } else {
-        dest = role === 'employer' ? '/post-job' : role === 'admin' ? '/dashboard' : '/jobs'
+        if (!company) employerDestination = '/company-profile'
       }
 
       // Full page navigation to ensure middleware sees updated session/cookies
       const returnTo = onboardingReturnTo(new URLSearchParams(window.location.search).get('returnTo')) ?? claimReturnTo(user.user_metadata?.claim_return_to) ?? onboardingReturnTo(user.user_metadata?.onboarding_return_to)
       if (user.user_metadata?.claim_return_to) await supabase.auth.updateUser({ data: { claim_return_to: null } })
       if (user.user_metadata?.onboarding_return_to) await supabase.auth.updateUser({ data: { onboarding_return_to: null } })
-      window.location.href = returnTo ?? dest
+      window.location.href = postSignInDestination(role, returnTo, employerDestination)
       return true
     } catch (err) {
       console.error('[verify-email] Error checking verification', err)

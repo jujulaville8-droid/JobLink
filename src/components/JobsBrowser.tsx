@@ -80,6 +80,7 @@ export default async function JobsBrowser({ searchParams, inDashboard = false }:
   const selectedId = typeof params.job === "string" ? params.job : undefined;
   // Mobile shows either the list or the selected job, never both.
   const listOnlyOnDesktop = selectedId ? "hidden lg:block" : "";
+  const showDetail = !inDashboard || !!selectedId;
 
   return (
     <div className={inDashboard ? "min-w-0" : "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-10"}>
@@ -129,10 +130,11 @@ export default async function JobsBrowser({ searchParams, inDashboard = false }:
 
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
         {/* Results */}
-        <div className={`lg:w-[42%] lg:shrink-0 rounded-[var(--radius-card)] border border-border bg-white p-4 sm:p-5 ${listOnlyOnDesktop}`}>
+        <div className={`${showDetail ? "lg:w-[42%] lg:shrink-0" : "w-full"} rounded-[var(--radius-card)] border border-border bg-white p-4 sm:p-5 ${listOnlyOnDesktop}`}>
           <Suspense
             fallback={
-              <div className="space-y-4">
+              <div role="status" className={showDetail ? "space-y-4" : "grid gap-3 sm:grid-cols-2"}>
+                <span className="sr-only">Loading jobs</span>
                 {Array.from({ length: 4 }).map((_, i) => (
                   <div key={i} className="rounded-[var(--radius-card)] border border-border bg-white p-5">
                     <div className="h-4 w-3/4 skeleton" />
@@ -146,7 +148,7 @@ export default async function JobsBrowser({ searchParams, inDashboard = false }:
             <JobResults
               searchParams={params}
               prefetchedResults={prefetchedResults}
-              gridClassName="grid grid-cols-1 gap-3"
+              gridClassName={showDetail ? "grid grid-cols-1 gap-3" : "grid grid-cols-1 gap-3 sm:grid-cols-2"}
               split={{ query, selectedId, basePath }}
             />
           </Suspense>
@@ -154,11 +156,11 @@ export default async function JobsBrowser({ searchParams, inDashboard = false }:
         </div>
 
         {/* Selected job */}
-        <div key={`${query}:${selectedId ?? "first"}`} className={`min-w-0 flex-1 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:rounded-[var(--radius-card)] ${selectedId ? "" : "hidden lg:block"}`}>
+        {showDetail && <div key={`${query}:${selectedId ?? "first"}`} className={`min-w-0 flex-1 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:rounded-[var(--radius-card)] ${selectedId ? "" : "hidden lg:block"}`}>
           <Suspense key={selectedId ?? "first"} fallback={<DetailSkeleton />}>
             <SelectedJob params={params} page={page} backHref={backHref} inDashboard={inDashboard} />
           </Suspense>
-        </div>
+        </div>}
       </div>
       {showIndex && <JobsIndexFaq facts={facts} className={listOnlyOnDesktop} />}
     </div>

@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { getApplicationReturnTo, getResumeWritingReturnTo, getSafeReturnTo } from '@/lib/return-to'
 import { withReturnTo } from '@/lib/claim-links'
+import { postSignInDestination } from '@/lib/post-sign-in'
 
 export default function LoginPage() {
   const searchParams = useSearchParams()
@@ -106,14 +107,7 @@ export default function LoginPage() {
 
     console.log('[login] Sign-in success, redirecting', { role: userRole })
 
-    // Redirect based on role — full page nav to avoid AuthRedirect race
-    let dest = '/jobs'
-    if (returnTo) {
-      dest = returnTo
-    } else if (userRole === 'admin') {
-      dest = '/dashboard'
-    }
-    window.location.assign(dest)
+    window.location.assign(postSignInDestination(userRole, returnTo, '/jobs'))
   }
 
   async function handleResendVerification() {

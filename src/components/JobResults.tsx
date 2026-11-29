@@ -7,6 +7,7 @@ import { loadConfidentialEmployerLogo } from "@/lib/confidential-employer-logo";
 import { jobCategoryFilter, knownJobCategory } from "@/lib/job-category";
 import JobCard, { Job } from "@/components/JobCard";
 import Pagination from "@/components/Pagination";
+import ReloadJobResults from "@/components/ReloadJobResults";
 import AlertToggle from "@/components/AlertToggle";
 import Link from "next/link";
 import { getJobResults, JOBS_PER_PAGE, type JobResultsData, type JobSearchParams } from "@/lib/job-results";
@@ -18,7 +19,7 @@ interface JobResultsProps {
   gridClassName?: string;
   /**
    * /jobs split view: cards select in place. `query` is the current list query
-   * (without `job`); `selectedId` falls back to the first listing shown.
+   * (without `job`). The public browser defaults to the first listing shown.
    */
   split?: { query: string; selectedId?: string; basePath?: "/jobs" | "/browse-jobs" };
 }
@@ -30,7 +31,7 @@ export default async function JobResults({
   split,
 }: JobResultsProps) {
   const basePath = split?.basePath ?? "/jobs";
-  const groupingApplies = !!split && !searchParams.q && !searchParams.location && !searchParams.job_type && !searchParams.category;
+  const groupingApplies = !!split && basePath === "/jobs" && !searchParams.q && !searchParams.location && !searchParams.job_type && !searchParams.category;
   searchParams = { ...searchParams, category: jobCategoryFilter(searchParams.category) };
   const category = knownJobCategory(searchParams.category);
   // /jobs validates pagination before its streaming shell. Keep the protected
@@ -45,20 +46,30 @@ export default async function JobResults({
   const user = basePath === "/browse-jobs"
     ? (await getDashboardSession())?.user
     : (await supabase.auth.getUser()).data.user;
-  if (user && jobs?.length) {
-    const { data: profile } = await supabase
-      .from("seeker_profiles")
-      .select("id")
-      .eq("user_id", user.id)
-      .maybeSingle();
-    if (profile) {
-      const { data: savedJobs } = await supabase
-        .from("saved_jobs")
-        .select("job_id")
-        .eq("seeker_id", profile.id)
-        .in("job_id", (jobs ?? []).map(job => job.id));
-      if (savedJobs) {
-        savedJobIds = new Set(savedJobs.map((s) => s.job_id));
+  if (!error && user && jobs?.length) {
+    if (basePath === "/browse-jobs") {
+      // The embedded relation keeps bookmark state scoped to this seeker and
+      // avoids a second request between the listing query and first paint.
+      const { data: profile } = await supabase
+        .from("seeker_profiles")
+        .select("saved_jobs(job_id)")
+        .eq("user_id", user.id)
+        .in("saved_jobs.job_id", jobs.map(job => job.id))
+        .maybeSingle();
+      savedJobIds = new Set(profile?.saved_jobs?.map(job => job.job_id));
+    } else {
+      const { data: profile } = await supabase
+        .from("seeker_profiles")
+        .select("id")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (profile) {
+        const { data: savedJobs } = await supabase
+          .from("saved_jobs")
+          .select("job_id")
+          .eq("seeker_id", profile.id)
+          .in("job_id", jobs.map(job => job.id));
+        if (savedJobs) savedJobIds = new Set(savedJobs.map(job => job.job_id));
       }
     }
   }
@@ -69,7 +80,7 @@ export default async function JobResults({
         <p className="text-red-600 font-medium">
           Something went wrong loading jobs.
         </p>
-        <p className="text-sm text-red-500 mt-1">Please try again later.</p>
+        <ReloadJobResults />
       </div>
     );
   }
@@ -194,7 +205,7 @@ export default async function JobResults({
     }
   }
 
-  const selectedId = split ? split.selectedId ?? mappedJobs[0]?.id : undefined;
+  const selectedId = split?.selectedId ?? (split && basePath === "/jobs" ? mappedJobs[0]?.id : undefined);
   const selectHref = (id: string) => `${basePath}?${split?.query ? `${split.query}&` : ""}job=${encodeURIComponent(id)}`;
 
   return (

@@ -129,5 +129,5 @@ it('does not trust hostile onboarding metadata during verification', async () =>
   api.getUser.mockResolvedValue({ data: { user: { id: 'seeker', email_confirmed_at: 'verified', user_metadata: { role: 'seeker', onboarding_return_to: '/%252fevil.example' } } } })
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ role: 'seeker', hasProfile: false }) }))
   render(<VerifyConfirmPage />)
-  await waitFor(() => expect(window.location.pathname).toBe('/profile'))
+  await waitFor(() => expect(window.location.pathname).toBe('/browse-jobs'))
 })

@@ -94,10 +94,10 @@ describe('Google sign-in from employer login', () => {
     expect(row().role).toBe('employer')
   })
 
-  it('leaves the seeker Google path (no role) unchanged', async () => {
+  it('opens Browse Jobs for a Google seeker without changing their role', async () => {
     const response = await callback('')
     expect(row().role).toBe('seeker')
-    expect(response.headers.get('location')).toBe('https://joblinkantigua.com/profile')
+    expect(response.headers.get('location')).toBe('https://joblinkantigua.com/browse-jobs')
     expect(boundary.updateUser).toHaveBeenCalledWith({ data: { role: 'seeker' } })
     expect(db.updates.some(update => 'role' in update)).toBe(false)
   })

@@ -67,6 +67,7 @@ vi.mock('@/components/JobSearchBar', () => ({ default: () => null }));
 vi.mock('@/components/JobIndustryShortcuts', () => ({ default: () => null }));
 vi.mock('@/components/Pagination', () => ({ default: ({ currentPage, totalPages }: { currentPage: number; totalPages: number }) => <nav>{currentPage}/{totalPages}</nav> }));
 
+import JobsBrowser from "@/components/JobsBrowser";
 import JobsPage, { generateMetadata } from '@/app/jobs/page';
 import JobResults from '@/components/JobResults';
 import JobsNotFound, { metadata as notFoundMetadata } from '@/app/jobs/not-found';
@@ -213,4 +214,14 @@ describe('public job pagination validation', () => {
     await expect(JobsPage(props(params))).rejects.toThrow('Unable to load the requested jobs page');
     expect(fixture.notFound).not.toHaveBeenCalled();
   });
+});
+
+it("loads the signed-in search results without auto-selecting a listing", async () => {
+  const params = { q: "cook" };
+  const result = findResults(await JobsBrowser({ ...props(params), inDashboard: true }));
+  expect(result?.split).toEqual({ basePath: "/browse-jobs", query: "q=cook", selectedId: undefined });
+  expect(result?.gridClassName).toContain("sm:grid-cols-2");
+  const selected = findResults(await JobsBrowser({ ...props({ ...params, job: "selected-job" }), inDashboard: true }));
+  expect(selected?.split?.selectedId).toBe("selected-job");
+  expect(selected?.gridClassName).not.toContain("sm:grid-cols-2");
 });

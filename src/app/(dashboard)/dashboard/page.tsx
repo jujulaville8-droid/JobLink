@@ -1,3 +1,6 @@
+import { Suspense } from "react";
+import SeekerHome, { SeekerSearch } from "@/components/dashboard/SeekerHome";
+import { loadSeekerHome } from "@/lib/glass-dashboard/seeker";
 import { getDashboardSession } from "@/lib/dashboard-session";
 import VerifiedDashboardCard from "@/components/verification/DashboardCard";
 import { dashboardCard } from "@/lib/verification/seeker";
@@ -414,26 +417,70 @@ async function GlassEmployer({ userId, claimedId }: { userId: string; claimedId?
   );
 }
 
-async function GlassSeeker({ userId, supabase }: { userId: string; supabase: Awaited<ReturnType<typeof createClient>> }) {
-  const { data: profile, error } = await supabase.from("seeker_profiles").select("*").eq("user_id", userId).maybeSingle();
-  if (error) throw new Error("Unable to load seeker profile");
-  if (!profile) redirect("/profile");
-  const { loadSeekerHome } = await import("@/lib/glass-dashboard/seeker");
-  const { default: SeekerHome } = await import("@/components/dashboard/SeekerHome");
+function GlassSeeker({ userId, firstName, supabase }: {
+  userId: string;
+  firstName: string | null;
+  supabase: Awaited<ReturnType<typeof createClient>>;
+}) {
+  return (
+    <div className="space-y-5">
+      <SeekerSearch firstName={firstName} />
+      <Suspense fallback={(
+        <div role="status" className="rounded-3xl border border-white/70 bg-white/80 p-5">
+          <p className="text-sm text-text-light">Loading your dashboard activity…</p>
+          <div className="mt-3 space-y-3" aria-hidden="true">
+            <div className="skeleton h-5 w-2/5" />
+            <div className="skeleton h-4 w-3/5" />
+          </div>
+        </div>
+      )}>
+        <GlassSeekerActivity userId={userId} supabase={supabase} />
+      </Suspense>
+      <p className="text-center text-sm text-text-muted">
+        <DashboardStyleButton style="classic" className="font-medium text-primary underline">Switch to Classic view</DashboardStyleButton>
+      </p>
+    </div>
+  );
+}
+
+async function loadGlassSeekerActivity(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
+  const { data: profile, error } = await supabase.from("seeker_profiles")
+    .select("id, first_name, last_name, phone, bio, skills, experience_years, education, cv_url")
+    .eq("user_id", userId).maybeSingle();
+  if (error) throw error;
+  if (!profile) return null;
+
   const [data, verifiedCard] = await Promise.all([
     loadSeekerHome(supabase, userId, profile),
     verificationEnabled()
-      ? import("@/lib/supabase/admin").then(({ createAdminClient }) => dashboardCard(createAdminClient(), userId))
+      ? import("@/lib/supabase/admin")
+        .then(({ createAdminClient }) => dashboardCard(createAdminClient(), userId))
+        .catch(() => null)
       : null,
   ]);
-  return (
-    <>
-      <SeekerHome data={data} verified={verifiedCard ? <VerifiedDashboardCard {...verifiedCard} /> : undefined} />
-      <p className="mt-6 text-center text-sm text-text-muted">
-        Prefer the old dashboard? <DashboardStyleButton style="classic" className="font-medium text-primary underline">Switch to the classic view</DashboardStyleButton>
-      </p>
-    </>
+  return { data, verifiedCard };
+}
+
+async function GlassSeekerActivity({ userId, supabase }: { userId: string; supabase: Awaited<ReturnType<typeof createClient>> }) {
+  const activity = await loadGlassSeekerActivity(supabase, userId).catch(() => undefined);
+  if (activity === undefined) return (
+    <section className="rounded-3xl border border-white/70 bg-white/80 p-5" role="status">
+      <h2 className="text-lg font-semibold text-text">Dashboard activity could not load</h2>
+      <p className="mt-1 text-sm text-text-light">You can still search for jobs or open My Applications.</p>
+      <Link href="/applications" className="mt-4 inline-flex min-h-11 items-center font-medium text-primary underline">Open My Applications</Link>
+    </section>
   );
+
+  if (!activity) return (
+    <section className="rounded-3xl border border-white/70 bg-white/80 p-5">
+      <h2 className="text-lg font-semibold text-text">Set up your profile</h2>
+      <p className="mt-1 text-sm text-text-light">Add your contact details and résumé when you’re ready to apply.</p>
+      <Link href="/profile" className="btn-primary mt-4 inline-flex min-h-11 items-center">Set up my profile</Link>
+    </section>
+  );
+
+  const { data, verifiedCard } = activity;
+  return <SeekerHome showSearch={false} data={data} verified={verifiedCard ? <VerifiedDashboardCard {...verifiedCard} /> : undefined} />;
 }
 
 async function GlassAdmin() {
@@ -1036,5 +1083,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     return glass ? <GlassEmployer userId={user.id} claimedId={claimed} /> : <EmployerDashboard userId={user.id} claimedId={claimed} />;
   }
 
-  return glass ? <GlassSeeker userId={user.id} supabase={supabase} /> : <SeekerDashboard userId={user.id} />;
+  const firstName = typeof user.user_metadata?.first_name === "string" ? user.user_metadata.first_name.trim() : null;
+  return glass ? <GlassSeeker userId={user.id} firstName={firstName} supabase={supabase} /> : <SeekerDashboard userId={user.id} />;
 }

@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import Form from 'next/form'
+import { SEEKER_JOBS_PATH } from '@/lib/post-sign-in'
 import type { ReactNode } from 'react'
 import { ArrowRight, Bell, Bookmark, Briefcase, CheckCircle2, ChevronRight, FileText, MapPin, MessageCircle, Search, Sparkles } from 'lucide-react'
 import type { SeekerApplication, SeekerHomeData } from '@/lib/glass-dashboard/seeker'
@@ -32,37 +33,42 @@ function Shortcut({ href, icon, label, count }: { href: string; icon: ReactNode;
   )
 }
 
+export function SeekerSearch({ firstName }: { firstName?: string | null }) {
+  return (
+    <Card className="bg-gradient-to-br from-white/90 to-primary/[0.06]">
+      <p className="text-sm font-medium text-text-light">{firstName ? `Hi ${firstName},` : 'Hi there,'}</p>
+      <h1 className="mt-1 font-display text-[28px] font-semibold leading-tight tracking-tight text-text sm:text-4xl">Let&apos;s find your next job.</h1>
+      <Form action={SEEKER_JOBS_PATH} scroll className="mt-5 flex flex-col gap-2 sm:flex-row">
+        <label className="flex min-h-[52px] flex-1 items-center gap-3 rounded-2xl border border-border bg-white px-4 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
+          <Search className="h-5 w-5 shrink-0 text-text-muted" aria-hidden="true" />
+          <span className="sr-only">Job title or keyword</span>
+          <input name="q" type="search" placeholder="What job are you looking for?" className="min-w-0 flex-1 bg-transparent text-base text-text outline-none placeholder:text-text-muted" />
+        </label>
+        <button type="submit" className="min-h-[52px] rounded-2xl bg-primary px-6 text-base font-semibold text-white transition hover:bg-primary-dark">Search jobs</button>
+      </Form>
+      <div className="mt-4 flex flex-wrap gap-2" aria-label="Popular categories">
+        {CATEGORIES.map((category) => (
+          <Link key={category} href={`${SEEKER_JOBS_PATH}?category=${encodeURIComponent(category)}`} className="rounded-full border border-border bg-white/80 px-3.5 py-2 text-sm text-text transition hover:border-primary/40 hover:text-primary">
+            {category}
+          </Link>
+        ))}
+      </div>
+    </Card>
+  )
+}
+
 /**
  * The job seeker home in the glass frame: search first, then the one next
  * step that helps most, where each application stands, new jobs, and big
  * shortcuts. Plain words and large tap targets throughout.
  */
-export default function SeekerHome({ data, verified }: { data: SeekerHomeData; verified?: ReactNode }) {
+export default function SeekerHome({ data, verified, showSearch = true }: { data: SeekerHomeData; verified?: ReactNode; showSearch?: boolean }) {
   const { nextStep } = data
   const done = data.missing.length === 0
-  const jobsHref = "/browse-jobs"
+  const jobsHref = SEEKER_JOBS_PATH
   return (
     <div className="space-y-5">
-      {/* 1. Search, first and biggest */}
-      <Card className="bg-gradient-to-br from-white/90 to-primary/[0.06]">
-        <p className="text-sm font-medium text-text-light">{data.firstName ? `Hi ${data.firstName},` : 'Hi there,'}</p>
-        <h1 className="mt-1 font-display text-[28px] font-semibold leading-tight tracking-tight text-text sm:text-4xl">Let&apos;s find your next job.</h1>
-        <Form action={jobsHref} scroll className="mt-5 flex flex-col gap-2 sm:flex-row">
-          <label className="flex min-h-[52px] flex-1 items-center gap-3 rounded-2xl border border-border bg-white px-4 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
-            <Search className="h-5 w-5 shrink-0 text-text-muted" aria-hidden="true" />
-            <span className="sr-only">Job title or keyword</span>
-            <input name="q" type="search" placeholder="What job are you looking for?" className="min-w-0 flex-1 bg-transparent text-base text-text outline-none placeholder:text-text-muted" />
-          </label>
-          <button type="submit" className="min-h-[52px] rounded-2xl bg-primary px-6 text-base font-semibold text-white transition hover:bg-primary-dark">Search jobs</button>
-        </Form>
-        <div className="mt-4 flex flex-wrap gap-2" aria-label="Popular categories">
-          {CATEGORIES.map((category) => (
-            <Link key={category} href={`${jobsHref}?category=${encodeURIComponent(category)}`} className="rounded-full border border-border bg-white/80 px-3.5 py-2 text-sm text-text transition hover:border-primary/40 hover:text-primary">
-              {category}
-            </Link>
-          ))}
-        </div>
-      </Card>
+      {showSearch && <SeekerSearch firstName={data.firstName} />}
 
       {verified}
 
