@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getDashboardSession } from "@/lib/dashboard-session";
 import SidebarNav from "@/components/SidebarNav";
@@ -13,6 +14,7 @@ import { glassDashboardActive, glassDashboardOffered } from "@/lib/glass-dashboa
 import GlassShell from "@/components/dashboard/GlassShell";
 import DashboardStyleButton from "@/components/dashboard/DashboardStyleButton";
 import { VerifiedFlagProvider } from "@/components/verification/VerifiedFlag";
+import DashboardLoading from "./loading";
 
 /** The phone tab bar in the glass frame: the five pages each kind of account uses most. */
 function shellTabs(role: string) {
@@ -39,11 +41,15 @@ function shellTabs(role: string) {
   ];
 }
 
-export default async function DashboardLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <Suspense fallback={<DashboardLoading />}>
+      <AuthenticatedDashboard>{children}</AuthenticatedDashboard>
+    </Suspense>
+  );
+}
+
+async function AuthenticatedDashboard({ children }: { children: React.ReactNode }) {
   const session = await getDashboardSession();
   if (!session) redirect("/login");
   if (!session.verified) redirect("/verify-email");

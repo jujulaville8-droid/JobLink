@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useTransition } from "react";
 import Link from "next/link";
 
 /**
@@ -12,11 +12,13 @@ import Link from "next/link";
  */
 export default function Error({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
+  const [pending, startTransition] = useTransition();
+
   useEffect(() => {
     // The digest correlates this screen with the server log entry; the message
     // itself is not shown to the visitor.
@@ -29,8 +31,7 @@ export default function Error({
         Something went wrong on our end
       </h1>
       <p className="mt-3 max-w-md text-text-light">
-        This one is on us, not you. Try again in a moment — if it keeps
-        happening, let us know at{" "}
+        Try again in a moment. If the problem continues, email{" "}
         <a
           href="mailto:hello@joblinkantigua.com"
           className="text-primary hover:underline"
@@ -45,8 +46,8 @@ export default function Error({
         </p>
       )}
       <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-        <button type="button" onClick={reset} className="btn-primary text-sm">
-          Try again
+        <button type="button" onClick={() => startTransition(retry)} disabled={pending} className="btn-primary text-sm">
+          {pending ? "Trying again…" : "Try again"}
         </button>
         <Link
           href="/"
