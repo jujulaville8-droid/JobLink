@@ -413,6 +413,29 @@ async function GlassEmployer({ userId, claimedId }: { userId: string; claimedId?
   );
 }
 
+async function GlassSeeker({ userId }: { userId: string }) {
+  const supabase = await createClient();
+  const { data: profile } = await supabase.from("seeker_profiles").select("*").eq("user_id", userId).maybeSingle();
+  if (!profile) redirect("/profile");
+  const { loadSeekerHome } = await import("@/lib/glass-dashboard/seeker");
+  const { default: SeekerHome } = await import("@/components/dashboard/SeekerHome");
+  const data = await loadSeekerHome(supabase, userId, profile);
+  // JobLink Verified: one line of status. Null while Verified is switched off.
+  let verifiedCard: Awaited<ReturnType<typeof dashboardCard>> = null;
+  if (verificationEnabled()) {
+    const { createAdminClient } = await import("@/lib/supabase/admin");
+    verifiedCard = await dashboardCard(createAdminClient(), userId);
+  }
+  return (
+    <>
+      <SeekerHome data={data} verified={verifiedCard ? <VerifiedDashboardCard {...verifiedCard} /> : undefined} />
+      <p className="mt-6 text-center text-sm text-text-muted">
+        Prefer the old dashboard? <DashboardStyleButton style="classic" className="font-medium text-primary underline">Switch to the classic view</DashboardStyleButton>
+      </p>
+    </>
+  );
+}
+
 async function GlassAdmin() {
   const { createAdminClient } = await import("@/lib/supabase/admin");
   const { loadAdminGlass } = await import("@/lib/glass-dashboard/admin");
@@ -1029,5 +1052,5 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     return glass ? <GlassEmployer userId={user.id} claimedId={claimed} /> : <EmployerDashboard userId={user.id} claimedId={claimed} />;
   }
 
-  return <SeekerDashboard userId={user.id} />;
+  return glass ? <GlassSeeker userId={user.id} /> : <SeekerDashboard userId={user.id} />;
 }

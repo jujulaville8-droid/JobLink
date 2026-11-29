@@ -164,16 +164,17 @@ vi.mock('next/navigation', () => ({ usePathname: () => route.path, useRouter: ()
 vi.mock('@/components/AuthProvider', () => ({ useAuth: () => ({ user: { email: 'owner@example.com' }, userRole: 'employer', isAdminUser: false, avatarUrl: null, logout: () => {}, setUserRole: () => {} }) }))
 
 describe('who gets the glass frame', () => {
-  it('employers and admins, unless they chose the classic view', async () => {
+  it('job seekers, employers and admins, unless they chose the classic view', async () => {
     const { glassDashboardActive, glassDashboardOffered } = await import('@/lib/glass-dashboard/mode')
     cookieJar.value = undefined
     expect(await glassDashboardActive('employer', false)).toBe(true)
     expect(await glassDashboardActive('admin', true)).toBe(true)
-    expect(await glassDashboardActive('seeker', true)).toBe(false)
+    expect(await glassDashboardActive('seeker', false)).toBe(true)
+    expect(await glassDashboardActive('guest', false)).toBe(false)
     cookieJar.value = 'classic'
     expect(await glassDashboardActive('employer', false)).toBe(false)
     expect(await glassDashboardOffered('employer', false)).toBe(true)
-    expect(await glassDashboardOffered('seeker', false)).toBe(false)
+    expect(await glassDashboardOffered('seeker', false)).toBe(true)
   })
 })
 
@@ -194,5 +195,33 @@ describe('glass frame', () => {
     expect(html).not.toMatch(/href="\/dashboard"[^>]*aria-current/)
     expect(html).toContain('action="/auth/signout"')
     expect(html).toContain('owner')
+  })
+})
+
+describe('job seeker home', () => {
+  it('suggests the one step that helps most', async () => {
+    const { seekerNextStep } = await import('@/lib/glass-dashboard/seeker')
+    expect(seekerNextStep({ missing: ['Phone', 'Skills'], hasResume: false, alerts: 0 })).toMatchObject({ title: 'Finish your profile: 2 things left', href: '/profile' })
+    expect(seekerNextStep({ missing: [], hasResume: false, alerts: 0 }).href).toBe('/profile/cv')
+    expect(seekerNextStep({ missing: [], hasResume: true, alerts: 0 }).href).toBe('/alerts')
+    expect(seekerNextStep({ missing: [], hasResume: true, alerts: 2 }).href).toBe('/jobs')
+  })
+
+  it('puts search first and says where each application stands', async () => {
+    const { default: SeekerHome } = await import('@/components/dashboard/SeekerHome')
+    const html = renderToStaticMarkup(<SeekerHome data={{
+      firstName: 'Kerisha', completion: 80, missing: ['Skills'],
+      nextStep: { title: 'Finish your profile: 1 thing left', detail: 'Add skills.', href: '/profile', action: 'Finish my profile' },
+      applications: [{ id: 'a', jobId: 'j1', title: 'Line Cook', employer: 'Harbour Grill', status: 'Interview', tone: 'good', date: 'Today' }],
+      totalApplications: 1, interviews: 1,
+      jobs: [{ id: 'j2', title: 'Cashier', employer: 'Island Mart', location: "St John's", jobType: 'Full time', posted: 'Today', logo: null }],
+      saved: 2, unread: 0, alerts: 0,
+    }} />)
+    expect(html.indexOf('action="/jobs"')).toBeLessThan(html.indexOf('Your next step'))
+    expect(html).toContain('Hi Kerisha,')
+    expect(html).toContain('an employer wants to interview you')
+    expect(html).toContain('href="/jobs/j1"')
+    expect(html).toContain('href="/jobs?category=Healthcare"')
+    expect(html).toContain('Finish my profile')
   })
 })
