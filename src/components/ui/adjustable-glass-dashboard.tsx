@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type ReactNode,
 } from "react";
 import { gsap } from "gsap";
 import { useGSAP } from "@gsap/react";
@@ -33,6 +34,7 @@ import {
   Building2,
   Plane,
   Briefcase,
+  type LucideIcon,
   Sparkles,
   UserRound,
 } from "lucide-react";
@@ -55,6 +57,8 @@ export type WorkspaceTransaction = {
   status: string;
   /** Shown in place of the formatted amount, e.g. "Line cook". */
   display?: string;
+  /** Makes the row a link. */
+  href?: string;
 };
 export type WorkspaceGoal = {
   id: string;
@@ -62,6 +66,12 @@ export type WorkspaceGoal = {
   saved: number;
   target: number;
   color?: string;
+  /** Replaces the percentage at the top right. */
+  note?: string;
+  /** Replaces "of {target}" under the bar. */
+  caption?: string;
+  /** Makes the name a link. */
+  href?: string;
 };
 export type WorkspaceCashFlowPoint = {
   label: string;
@@ -75,7 +85,8 @@ export type WorkspaceCashFlowPeriod = {
   points: WorkspaceCashFlowPoint[];
   description?: string;
 };
-export type WorkspaceAccount = { name: string; lastFour?: string; detail?: string };
+export type WorkspaceAccount = { name: string; lastFour?: string; detail?: string; href?: string };
+export type WorkspaceNotification = { id: string; title: string; detail?: string; href?: string };
 export type WorkspaceBalanceChange = { percent: number; label: string };
 /** Every word the workspace shows, so it can describe more than money. */
 export type WorkspaceLabels = {
@@ -146,6 +157,22 @@ export interface GlassWorkspaceProps {
   valueFormat?: "currency" | "number";
   /** Show the "Adjust glass" control. */
   showGlassControls?: boolean;
+  /** Show the light/dark switch (only when useHostTheme is false). */
+  showThemeToggle?: boolean;
+  /** Notifications for the bell. An empty list shows "all caught up". */
+  notifications?: WorkspaceNotification[];
+  /** Buttons beside the overview heading. */
+  actions?: ReactNode;
+  /** A line under the overview heading (e.g. a status message). */
+  banner?: ReactNode;
+  /** Icons for the four tabs. */
+  tabIcons?: [LucideIcon, LucideIcon, LucideIcon, LucideIcon];
+  /** "separate" scales each chart line to its own maximum, so a small series stays readable. */
+  chartScale?: "shared" | "separate";
+  /** The third Reports figure: first minus second, or first per second. */
+  netMode?: "difference" | "ratio";
+  /** Show the summed total at the top of the goals view. */
+  showGoalsTotal?: boolean;
   /** Rows for the Reports breakdown. Defaults to spending by category. */
   breakdown?: { label: string; value: number; category?: string }[];
   className?: string;
@@ -207,6 +234,10 @@ function IconFor({ category }: { category: string }) {
   return <Icon size={17} strokeWidth={1.7} aria-hidden="true" />;
 }
 
+function Row({ href, className, children }: { href?: string; className: string; children: ReactNode }) {
+  return href ? <a className={`${className} gw-row-link`} href={href}>{children}</a> : <div className={className}>{children}</div>;
+}
+
 export default function GlassWorkspace({
   brand = "Workspace",
   userName,
@@ -229,6 +260,14 @@ export default function GlassWorkspace({
   labels: labelOverrides,
   valueFormat = "currency",
   showGlassControls = true,
+  showThemeToggle = true,
+  notifications,
+  actions,
+  banner,
+  tabIcons,
+  chartScale = "shared",
+  netMode = "difference",
+  showGoalsTotal = true,
   breakdown,
   className = "",
   style,
@@ -313,11 +352,15 @@ export default function GlassWorkspace({
   );
   const chartX = (index: number) =>
     points.length === 1 ? 300 : (index * 600) / (points.length - 1);
-  const chartY = (value: number) =>
-    180 - (nonnegative(value) / chartMaximum) * 160;
+  const seriesMaximum = {
+    income: chartScale === "separate" ? Math.max(1, ...points.map((point) => nonnegative(point.income))) : chartMaximum,
+    expenses: chartScale === "separate" ? Math.max(1, ...points.map((point) => nonnegative(point.expenses))) : chartMaximum,
+  };
+  const chartY = (value: number, key: "income" | "expenses" = "income") =>
+    180 - (nonnegative(value) / seriesMaximum[key]) * 160;
   const linePoints = (key: "income" | "expenses") =>
     points
-      .map((point, index) => `${chartX(index)},${chartY(point[key])}`)
+      .map((point, index) => `${chartX(index)},${chartY(point[key], key)}`)
       .join(" ");
   const chartLabelIndices = new Set(
     Array.from({ length: Math.min(points.length, 6) }, (_, index) =>
@@ -447,7 +490,10 @@ export default function GlassWorkspace({
             )?.focus();
           }}
         >
-          <tab.icon size={18} strokeWidth={1.7} aria-hidden="true" />
+          {(() => {
+            const Icon = tabIcons?.[i] ?? tab.icon;
+            return <Icon size={18} strokeWidth={1.7} aria-hidden="true" />;
+          })()}
           <span>{L.tabs[i]}</span>
         </button>
       ))}
@@ -471,8 +517,8 @@ export default function GlassWorkspace({
   const chart = points.length ? (
     <div className="gw-chart-wrap">
       <div className="gw-chart-labels">
-        <span>{format(chartMaximum)}</span>
-        <span>{format(chartMaximum / 2)}</span>
+        <span>{format(seriesMaximum.income)}</span>
+        <span>{format(seriesMaximum.income / 2)}</span>
         <span>{format(0)}</span>
       </div>
       <svg
@@ -535,7 +581,7 @@ export default function GlassWorkspace({
             />
             <circle
               cx="300"
-              cy={chartY(points[0].expenses)}
+              cy={chartY(points[0].expenses, "expenses")}
               r="4"
               fill="currentColor"
               opacity=".45"
@@ -575,7 +621,7 @@ export default function GlassWorkspace({
     <div className="gw-transactions">
       {visibleTransactions.length ? (
         visibleTransactions.slice(0, limit).map((t) => (
-          <div className="gw-transaction" key={t.id}>
+          <Row className="gw-transaction" key={t.id} href={t.href}>
             <span
               className={`gw-transaction-icon ${t.amount > 0 ? "is-income" : ""}`}
             >
@@ -603,7 +649,7 @@ export default function GlassWorkspace({
                 </>
               )}
             </strong>
-          </div>
+          </Row>
         ))
       ) : (
         <div className="gw-empty">
@@ -626,14 +672,14 @@ export default function GlassWorkspace({
   const goalList = (
     <div className="gw-goals">
       {goals.length ? (
-        goals.map((g, i) => (
+        goals.map((g) => (
           <div className="gw-goal" key={g.id}>
             <div className="gw-goal-top">
               <span className="gw-goal-icon">
                 <Target size={18} aria-hidden="true" />
               </span>
-              <strong>{g.name}</strong>
-              <span>{Math.round(goalProgress(g))}%</span>
+              <strong>{g.href ? <a href={g.href}>{g.name}</a> : g.name}</strong>
+              <span>{g.note ?? `${Math.round(goalProgress(g))}%`}</span>
             </div>
             <div
               className="gw-goal-track"
@@ -652,7 +698,7 @@ export default function GlassWorkspace({
             </div>
             <p>
               <strong>{format(g.saved)}</strong>
-              <span>of {format(g.target)}</span>
+              <span>{g.caption ?? `of ${format(g.target)}`}</span>
             </p>
           </div>
         ))
@@ -729,7 +775,7 @@ export default function GlassWorkspace({
               <Settings2 size={16} aria-hidden="true" />
               <span>Adjust glass</span>
             </button>}
-            {!useHostTheme && (
+            {!useHostTheme && showThemeToggle && (
               <button
                 type="button"
                 className="gw-icon-button"
@@ -743,7 +789,7 @@ export default function GlassWorkspace({
             <button
               type="button"
               className="gw-icon-button gw-bell"
-              aria-label="Notifications"
+              aria-label={notifications?.length ? `Notifications (${notifications.length})` : "Notifications"}
               aria-expanded={alerts}
               onClick={() => {
                 setAlerts(!alerts);
@@ -751,7 +797,7 @@ export default function GlassWorkspace({
               }}
             >
               <Bell size={17} aria-hidden="true" />
-              <i />
+              {(notifications === undefined || notifications.length > 0) && <i />}
             </button>
             {userName && (
               <span className="gw-avatar" title={userName}>
@@ -784,11 +830,14 @@ export default function GlassWorkspace({
                     <Download size={14} aria-hidden="true" />
                     Export CSV
                   </button>
+                ) : view === "overview" && actions ? (
+                  <div className="gw-actions">{actions}</div>
                 ) : (
                   periodLabel && <span className="gw-date">{periodLabel}</span>
                 )}
               </div>
             </div>
+            {view === "overview" && banner && <div className="gw-banner">{banner}</div>}
             <div className="gw-mobile-nav">{nav()}</div>
             <div ref={content} key={view} className="gw-view">
               {view === "overview" && (
@@ -831,13 +880,19 @@ export default function GlassWorkspace({
                               <span>•••• {account.lastFour.slice(-4)}</span>
                             )}
                           </div>
-                          <button
-                            type="button"
-                            aria-label="View account activity"
-                            onClick={() => changeView("activity")}
-                          >
-                            <ArrowUpRight size={20} aria-hidden="true" />
-                          </button>
+                          {account.href ? (
+                            <a href={account.href} aria-label={`Open ${account.name}`}>
+                              <ArrowUpRight size={20} aria-hidden="true" />
+                            </a>
+                          ) : (
+                            <button
+                              type="button"
+                              aria-label="View account activity"
+                              onClick={() => changeView("activity")}
+                            >
+                              <ArrowUpRight size={20} aria-hidden="true" />
+                            </button>
+                          )}
                         </div>
                       )}
                     </section>
@@ -923,7 +978,7 @@ export default function GlassWorkspace({
               )}
               {view === "savings" && (
                 <>
-                  <div className="gw-savings-intro gw-reveal">
+                  {showGoalsTotal && <div className="gw-savings-intro gw-reveal">
                     <span className="gw-savings-orb">
                       <Target size={28} strokeWidth={1.3} aria-hidden="true" />
                     </span>
@@ -936,7 +991,7 @@ export default function GlassWorkspace({
                       <br />
                       Tracked in one place
                     </span>
-                  </div>
+                  </div>}
                   <section className="gw-panel gw-reveal">
                     <div className="gw-panel-title">
                       <h2>{L.goalsAll}</h2>
@@ -968,7 +1023,7 @@ export default function GlassWorkspace({
                       },
                       {
                         label: L.net,
-                        value: income - expenses,
+                        value: netMode === "ratio" ? (expenses ? Math.round((income / expenses) * 10) / 10 : 0) : income - expenses,
                         icon: ChartNoAxesCombined,
                       },
                     ].map((s) => (
@@ -1053,7 +1108,7 @@ export default function GlassWorkspace({
             aria-label="Notifications"
           >
             <div>
-              <h2>You're all caught up.</h2>
+              <h2>{notifications?.length ? "Needs your attention" : "You're all caught up."}</h2>
               <button
                 type="button"
                 aria-label="Close notifications"
@@ -1062,7 +1117,18 @@ export default function GlassWorkspace({
                 <X size={17} aria-hidden="true" />
               </button>
             </div>
-            <p>No new notifications.</p>
+            {notifications?.length ? (
+              <ul className="gw-notice-list">
+                {notifications.map((item) => (
+                  <li key={item.id}>
+                    {item.href ? <a href={item.href}><strong>{item.title}</strong>{item.detail && <span>{item.detail}</span>}</a>
+                      : <><strong>{item.title}</strong>{item.detail && <span>{item.detail}</span>}</>}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>No new notifications.</p>
+            )}
           </aside>
         )}
         {settingsOpen && (
@@ -1718,7 +1784,8 @@ const styles = `
   font-size: 11px;
   color: var(--gw-muted);
 }
-.gw-account > button {
+.gw-account > button,
+.gw-account > a {
   margin-left: auto;
   width: 36px;
   height: 36px;
@@ -2364,6 +2431,95 @@ const styles = `
   padding: 35px 15px;
   min-height: 160px;
 }
+.gw-row-link {
+  text-decoration: none;
+  border-radius: 10px;
+}
+.gw-row-link:hover strong:first-child,
+.gw-row-link:hover .gw-transaction-name strong {
+  color: var(--gw-accent);
+}
+.gw-goal-top a {
+  text-decoration: none;
+}
+.gw-goal-top a:hover {
+  color: var(--gw-accent);
+}
+.gw-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.gw-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 12px !important;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  color: var(--gw-ink) !important;
+}
+.gw-action-quiet {
+  color: var(--gw-muted) !important;
+  font-weight: 500;
+  padding-inline: 8px;
+}
+.gw-action-quiet:hover {
+  color: var(--gw-accent) !important;
+}
+.gw-action-outline {
+  background: color-mix(in srgb, var(--gw-panel) 70%, transparent);
+  box-shadow: inset 0 0 0 1px var(--gw-line);
+}
+.gw-action-outline:hover {
+  box-shadow: inset 0 0 0 1px var(--gw-accent);
+  color: var(--gw-accent) !important;
+}
+.gw-action-primary {
+  background: var(--gw-button);
+  color: var(--gw-button-ink) !important;
+}
+.gw-action-primary:hover {
+  filter: brightness(1.1);
+}
+.gw-banner {
+  margin: -12px 0 22px;
+  font-size: 13px;
+}
+.gw-notice-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.gw-notice-list a,
+.gw-notice-list li > strong {
+  display: block;
+}
+.gw-notice-list a {
+  text-decoration: none;
+  border-radius: 10px;
+  padding: 8px 10px;
+  margin: 0 -10px;
+}
+.gw-notice-list a:hover {
+  background: var(--gw-control-hover);
+}
+.gw-notice-list strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+.gw-notice-list span {
+  display: block;
+  font-size: 12px;
+  color: var(--gw-muted);
+}
 @supports not (backdrop-filter: blur(1px)) {
   .gw-glass,
   .gw-panel {
@@ -2440,7 +2596,6 @@ const styles = `
     width: 25px;
     height: 25px;
   }
-  .gw-bell,
   .gw-avatar {
     display: none !important;
   }
@@ -2468,6 +2623,13 @@ const styles = `
   }
   .gw-heading-action .gw-date {
     display: none;
+  }
+  .gw-view-heading:has(.gw-actions) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .gw-actions {
+    justify-content: flex-start;
   }
   .gw-heading-action .gw-button {
     padding: 8px 10px;

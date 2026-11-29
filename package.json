@@ -24,7 +24,6 @@
     "preview": "node scripts/preview.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/manrope": "^5.3.0",
     "@gsap/react": "^2.1.2",
     "@hugeicons/core-free-icons": "^4.0.0",
     "@hugeicons/react": "^1.1.6",

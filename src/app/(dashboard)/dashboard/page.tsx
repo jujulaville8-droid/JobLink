@@ -10,6 +10,8 @@ import type { ApplicationStatus } from "@/lib/types";
 import AdminBentoDashboard from "@/components/AdminBentoDashboard";
 import DashboardNudge from "@/components/cv/DashboardNudge";
 import { loadHiringQueue } from "@/lib/shortlist/load";
+import { AdminGlassDashboard, EmployerGlassDashboard } from "@/components/dashboard/GlassDashboards";
+import { glassDashboardFor } from "@/lib/glass-dashboard/shared";
 
 const STATUS_COLORS: Record<ApplicationStatus, string> = {
   applied: "bg-primary/10 text-primary",
@@ -388,6 +390,44 @@ async function SeekerDashboard({ userId }: { userId: string }) {
 }
 
 // ----- Employer Dashboard -----
+// ----- Glass dashboards (GLASS_DASHBOARD) -----
+async function GlassEmployer({ userId, claimedId }: { userId: string; claimedId?: string }) {
+  const supabase = await createClient();
+  const { data: company } = await supabase.from("companies").select("*").eq("user_id", userId).single();
+  if (!company) redirect("/company-profile");
+  const { createAdminClient } = await import("@/lib/supabase/admin");
+  const { loadEmployerGlass } = await import("@/lib/glass-dashboard/employer");
+  const data = await loadEmployerGlass(supabase, createAdminClient(), company, userId);
+  const claimed = claimedId === company.id && company.claimed_at;
+  return (
+    <EmployerGlassDashboard
+      data={data}
+      banner={claimed ? <p role="status" className="rounded-xl bg-emerald-50 p-3 text-emerald-800">You now manage {data.companyName}. Your existing jobs and applications are ready.</p> : undefined}
+      actions={<>
+        <Link href="/dashboard?classic=1" className="gw-action gw-action-quiet">Classic view</Link>
+        <Link href="/browse-candidates" className="gw-action gw-action-outline">Browse candidates</Link>
+        <Link href="/post-job" className="gw-action gw-action-primary">+ Post a job</Link>
+      </>}
+    />
+  );
+}
+
+async function GlassAdmin({ classicHref }: { classicHref: string }) {
+  const { createAdminClient } = await import("@/lib/supabase/admin");
+  const { loadAdminGlass } = await import("@/lib/glass-dashboard/admin");
+  const data = await loadAdminGlass(createAdminClient());
+  return (
+    <AdminGlassDashboard
+      data={data}
+      actions={<>
+        <Link href={classicHref} className="gw-action gw-action-quiet">Classic view</Link>
+        <Link href="/admin/employer-billing" className="gw-action gw-action-outline">Employer billing</Link>
+        <Link href="/admin/approvals" className="gw-action gw-action-primary">Approvals</Link>
+      </>}
+    />
+  );
+}
+
 async function EmployerDashboard({ userId, claimedId }: { userId: string; claimedId?: string }) {
   const supabase = await createClient();
 
@@ -958,8 +998,8 @@ async function AdminDashboard() {
 }
 
 // ----- Main Page -----
-export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ claimed?: string }> }) {
-  const { claimed } = await searchParams;
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ claimed?: string; classic?: string }> }) {
+  const { claimed, classic } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -971,18 +1011,19 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   const { data: userData } = await supabase
     .from("users")
-    .select("role")
+    .select("role, is_admin")
     .eq("id", user.id)
     .single();
 
+  const glass = classic !== "1" && glassDashboardFor(userData?.is_admin === true);
   const role = (userData?.role as string) ?? (user.user_metadata?.role as string) ?? "seeker";
 
   if (role === "admin") {
-    return <AdminDashboard />;
+    return glass ? <GlassAdmin classicHref="/dashboard?classic=1" /> : <AdminDashboard />;
   }
 
   if (role === "employer") {
-    return <EmployerDashboard userId={user.id} claimedId={claimed} />;
+    return glass ? <GlassEmployer userId={user.id} claimedId={claimed} /> : <EmployerDashboard userId={user.id} claimedId={claimed} />;
   }
 
   return <SeekerDashboard userId={user.id} />;
