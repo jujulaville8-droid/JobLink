@@ -2,6 +2,9 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { Children, isValidElement, type ReactNode, type ReactElement } from 'react';
 import ApprovalsPage from '@/app/(dashboard)/admin/approvals/page';
 import MyListingsPage from '@/app/(dashboard)/my-listings/page';
+
+// My Listings reads the dashboard-style cookie when the glass dashboard is on; these tests cover the classic links.
+vi.stubEnv('GLASS_DASHBOARD', 'off')
 const s = vi.hoisted(() => ({ queue: [] as (() => Promise<unknown>)[], ids: [] as string[], fail: false, row: {} as Record<string, unknown> }));
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }));
 vi.mock('next/navigation', () => ({ redirect: () => {} }));

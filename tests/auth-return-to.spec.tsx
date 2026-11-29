@@ -113,10 +113,10 @@ describe('password login return destination', () => {
     await waitFor(() => expect(window.location.href).toBe(`${origin}/browse-jobs`));
   });
 
-  it.each(['seeker', 'employer', 'admin'])('retains the %s default without a return destination', async (role) => {
+  it.each(['seeker', 'employer', 'admin'])('sends %s to their dashboard default without a return destination', async (role) => {
     api.userRow.mockResolvedValue({ data: { role, email_verified: true }, error: null });
     await submitPassword();
-    await waitFor(() => expect(window.location.pathname).toBe(role === 'admin' ? '/dashboard' : role === 'employer' ? '/jobs' : '/browse-jobs'));
+    await waitFor(() => expect(window.location.pathname).toBe(role === 'seeker' ? '/browse-jobs' : '/dashboard'));
   });
 });
 

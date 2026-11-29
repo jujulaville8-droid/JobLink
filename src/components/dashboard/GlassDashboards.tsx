@@ -83,7 +83,7 @@ export function AdminGlassDashboard({ data, actions }: { data: AdminGlassData; a
         workspace: 'Admin',
         tabs: ['Overview', 'Queue', 'This month', 'Reports'],
         headings: ['Overview', 'Needs your attention', 'This month', 'Reports'],
-        balance: 'New sign-ups this month',
+        balance: 'Total users',
         chart: 'Site activity',
         moneyIn: 'Applications sent',
         moneyOut: 'Jobs posted',
@@ -100,8 +100,9 @@ export function AdminGlassDashboard({ data, actions }: { data: AdminGlassData; a
         emptyActivity: 'Nothing is waiting',
         emptyChart: 'No activity yet',
       }}
-      balance={data.signupsThisMonth}
-      balanceChange={data.signupsChange === null ? undefined : { percent: data.signupsChange, label: 'vs the same days last month' }}
+      balance={data.totalUsers}
+      balanceChange={data.signupsChange === null ? undefined : { percent: data.signupsChange, label: 'sign-ups vs the same days last month' }}
+      balanceDetail={`${data.signupsThisMonth.toLocaleString('en-US')} new this month · ${data.totalSeekers.toLocaleString('en-US')} job seekers · ${data.totalEmployers.toLocaleString('en-US')} employers`}
       account={data.sales}
       periodLabel={data.monthLabel}
       cashFlowPeriods={data.periods}

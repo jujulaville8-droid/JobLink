@@ -6,6 +6,9 @@ import MyListingsPage from '@/app/(dashboard)/my-listings/page'
 import ApprovalsPage from '@/app/(dashboard)/admin/approvals/page'
 import ReportsPage from '@/app/(dashboard)/admin/reports/page'
 
+// My Listings reads the dashboard-style cookie when the glass dashboard is on; these tests cover the classic links.
+vi.stubEnv('GLASS_DASHBOARD', 'off')
+
 type Row = Record<string, unknown>
 type Element = ReactElement<Record<string, unknown>>
 const state = vi.hoisted(() => ({

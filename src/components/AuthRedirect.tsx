@@ -31,7 +31,7 @@ export default function AuthRedirect({ children }: { children: React.ReactNode }
     // Only redirect if fully verified — don't interfere with login/signup handlers
     if (isAuthenticated && isEmailVerified) {
       const returnTo = new URLSearchParams(window.location.search).get("returnTo");
-      const employerDestination = pathname === "/employer/login" ? "/post-job" : pathname === "/login" ? "/jobs" : "/dashboard";
+      const employerDestination = pathname === "/employer/login" ? "/post-job" : "/dashboard";
       window.location.href = postSignInDestination(userRole ?? "seeker", returnTo, employerDestination);
     }
   }, [isAuthenticated, isEmailVerified, isLoading, isResetPassword, pathname, userRole]);

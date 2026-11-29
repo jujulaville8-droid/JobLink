@@ -399,11 +399,13 @@ export default function SettingsPage() {
 
         <div className="mt-4 space-y-4">
           <div>
-            <label className="block text-sm font-medium text-text mb-1">
+            <label htmlFor="settings-current-password" className="block text-sm font-medium text-text mb-1">
               Current Password
             </label>
             <input
+              id="settings-current-password"
               type="password"
+              autoComplete="current-password"
               value={passwords.current}
               onChange={(e) =>
                 setPasswords((p) => ({ ...p, current: e.target.value }))
@@ -412,11 +414,13 @@ export default function SettingsPage() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-text mb-1">
+            <label htmlFor="settings-new-password" className="block text-sm font-medium text-text mb-1">
               New Password
             </label>
             <input
+              id="settings-new-password"
               type="password"
+              autoComplete="new-password"
               value={passwords.new}
               onChange={(e) =>
                 setPasswords((p) => ({ ...p, new: e.target.value }))
@@ -426,11 +430,13 @@ export default function SettingsPage() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-text mb-1">
+            <label htmlFor="settings-confirm-password" className="block text-sm font-medium text-text mb-1">
               Confirm New Password
             </label>
             <input
+              id="settings-confirm-password"
               type="password"
+              autoComplete="new-password"
               value={passwords.confirm}
               onChange={(e) =>
                 setPasswords((p) => ({ ...p, confirm: e.target.value }))
@@ -454,7 +460,7 @@ export default function SettingsPage() {
         <h2 className="text-lg font-semibold text-red-800">
           Delete Account
         </h2>
-        <p className="mt-1 text-sm text-red-600">
+        <p className="mt-1 text-sm text-red-700">
           Permanently delete your account and all associated data. This action
           cannot be undone.
         </p>

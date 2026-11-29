@@ -77,11 +77,13 @@ async function AuthenticatedDashboard({ children }: { children: React.ReactNode 
     if (link.href === "/admin/approvals") return { ...link, badge: <PendingApprovalsBadge /> };
     return link;
   };
-  const mainLinks = useGlass && role === "employer"
-    ? [...nav.main.slice(0, 1), browseCandidates, ...nav.main.slice(1)]
+  // In the glass dashboard every account browses jobs inside the dashboard, not on the public /jobs page.
+  const mainLinks = !useGlass ? nav.main
+    : role === "employer" ? [...nav.main.slice(0, 1), browseCandidates, browseJobs, ...nav.main.slice(1)]
+    : role === "admin" ? [...nav.main.slice(0, 1), browseJobs, ...nav.main.slice(1)]
     : nav.main;
   const navLinks = mainLinks.map(link => decorateLink(
-    seekerGlass && link.href === "/jobs" ? browseJobs : link,
+    useGlass && link.href === "/jobs" ? browseJobs : link,
   ));
   const applicationLinks = isAdmin ? (nav.admin ?? nav.main).map(decorateLink) : undefined;
 
@@ -94,7 +96,7 @@ async function AuthenticatedDashboard({ children }: { children: React.ReactNode 
       <>
         {/* The site header, footer and mobile tab bar give way to the dashboard's own top bar and sidebar. */}
         <style>{"[data-site-chrome]{display:none!important}#main-content{padding-bottom:0!important}"}</style>
-        <GlassShell sections={sections} tabs={shellTabs(role)} action={action} workspace={workspace}>
+        <GlassShell sections={sections} tabs={shellTabs(role)} action={action} workspace={workspace} jobsHref={browseJobs.href} role={role} isAdmin={isAdmin}>
           <VerifiedFlagProvider enabled={verified}>{children}</VerifiedFlagProvider>
         </GlassShell>
         <PresenceHeartbeat />
@@ -132,7 +134,17 @@ async function AuthenticatedDashboard({ children }: { children: React.ReactNode 
           </div>
         </div>
       </aside>
-    }><VerifiedFlagProvider enabled={verified}>{children}</VerifiedFlagProvider></DashboardCanvas>
+    }>
+      {/* The sidebar, and its switch, is hidden on phones; keep a way back to the new dashboard there. */}
+      {offerGlass && (
+        <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm md:hidden">
+          <span className="text-text">You are on the classic dashboard.</span>
+          <DashboardStyleButton style="glass" className="shrink-0 font-semibold text-primary underline">
+            Use the new dashboard
+          </DashboardStyleButton>
+        </div>
+      )}
+      <VerifiedFlagProvider enabled={verified}>{children}</VerifiedFlagProvider></DashboardCanvas>
 
       {/* Presence heartbeat */}
       <PresenceHeartbeat />

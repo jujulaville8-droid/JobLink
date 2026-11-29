@@ -45,7 +45,7 @@ Employer (`src/lib/glass-dashboard/employer.ts`):
   what the company profile is missing (what the classic dashboard showed).
 
 Admin (`src/lib/glass-dashboard/admin.ts`):
-- New sign-ups this month against the same days of last month.
+- Total users (with job seekers, employers and new sign-ups this month), and sign-ups against the same days of last month.
 - Applications sent and jobs posted per day.
 - Needs your attention: jobs to approve, Spotlights to schedule, payments to
   review, reported listings and the newest employers.

@@ -26,14 +26,23 @@ export interface ShellSection { title: string; links: (DashboardLink & { badge?:
 /** The phone tab bar: up to five of the most used pages. */
 export interface ShellTab { href: string; label: string; icon: string }
 
+/** Pages with no sidebar link of their own, and the link they belong under. */
+const PARENT_LINKS: [page: string, link: string][] = [
+  ['/candidates', '/browse-candidates'],
+  ['/post-job', '/my-listings'],
+]
+
 /** Which link is the page you are on: the longest matching href wins, so /admin never lights up on /admin/users. */
-function activeHref(pathname: string, sections: ShellSection[]): string | null {
+export function activeHref(pathname: string, sections: ShellSection[]): string | null {
+  const links = sections.flatMap((section) => section.links)
   let best: string | null = null
-  for (const link of sections.flatMap((section) => section.links)) {
+  for (const link of links) {
     const match = link.href === '/admin' || link.href === '/dashboard' ? pathname === link.href : isRouteActive(pathname, link.href)
     if (match && (!best || link.href.length > best.length)) best = link.href
   }
-  return best
+  if (best) return best
+  const parent = PARENT_LINKS.find(([page]) => isRouteActive(pathname, page))?.[1]
+  return parent && links.some((link) => link.href === parent) ? parent : null
 }
 
 /**
@@ -43,7 +52,7 @@ function activeHref(pathname: string, sections: ShellSection[]): string | null {
  * pages. Page content scrolls with the window as before, so sticky headers and
  * dialogs inside pages keep working.
  */
-export default function GlassShell({ sections, workspace, tabs = [], action, children }: { sections: ShellSection[]; workspace: string; tabs?: ShellTab[]; action?: DashboardLink; children: ReactNode }) {
+export default function GlassShell({ sections, workspace, tabs = [], action, jobsHref, role, isAdmin, children }: { sections: ShellSection[]; workspace: string; tabs?: ShellTab[]; action?: DashboardLink; jobsHref?: string; role?: string; isAdmin?: boolean; children: ReactNode }) {
   const ActionIcon = action ? ICONS[action.icon] ?? Search : null
   const pathname = usePathname()
   const { isPending, pendingHref, beginNavigation, prefetch } = useNavigationFeedback()
@@ -136,7 +145,7 @@ export default function GlassShell({ sections, workspace, tabs = [], action, chi
                 <span>{action.label}</span>
               </Link>
             )}
-            <GlassAccountMenu jobsHref={action?.href === "/browse-jobs" ? action.href : undefined} />
+            <GlassAccountMenu jobsHref={jobsHref ?? (action?.href === "/browse-jobs" ? action.href : undefined)} role={role} isAdmin={isAdmin} />
           </div>
         </header>
         <dialog ref={drawerRef} id={drawerId} aria-label="Dashboard menu" className="gw-menu-dialog"
