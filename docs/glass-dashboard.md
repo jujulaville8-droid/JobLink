@@ -10,9 +10,9 @@ sand background.
 
 | Value | Who sees it |
 | --- | --- |
-| unset / `off` | nobody; the classic dashboards stay |
-| `admins` | only accounts with `is_admin` (try it on real data first) |
-| `all` | every employer, and the admin overview for admins |
+| unset / `all` | everyone (the default) |
+| `admins` | only accounts with `is_admin` |
+| `off` | nobody; the classic dashboards come back |
 
 Every glass dashboard has a **Classic view** link (`/dashboard?classic=1`; for
 admins, `/admin/approvals`). With the switch on for admins, the admin sidebar

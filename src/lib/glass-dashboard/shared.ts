@@ -2,13 +2,16 @@
  * The new "glass" employer and admin dashboards.
  *
  * GLASS_DASHBOARD decides who sees them:
- *   unset / "off"  nobody (the classic dashboards stay)
- *   "admins"       only accounts with is_admin, to try them on real data first
- *   "all"          everyone
+ *   unset / "all"  everyone (the default)
+ *   "admins"       only accounts with is_admin
+ *   "off"          nobody; the classic dashboards come back
  * Anyone can go back to the classic dashboard with ?classic=1.
  */
 export function glassDashboardFor(isAdmin: boolean, env: string | undefined = process.env.GLASS_DASHBOARD): boolean {
-  return env === 'all' || (env === 'admins' && isAdmin)
+  const mode = env?.trim().toLowerCase() || 'all'
+  if (mode === 'off') return false
+  if (mode === 'admins') return isAdmin
+  return true
 }
 
 const DAY = 86_400_000
