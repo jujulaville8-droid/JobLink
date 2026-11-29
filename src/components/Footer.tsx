@@ -21,7 +21,7 @@ export default function Footer() {
   if (isDashboard) return null;
 
   return (
-    <footer className="relative bg-bg-dark text-white">
+    <footer data-site-chrome className="relative bg-bg-dark text-white">
       {/* Gradient top border */}
       <div className="h-1 bg-gradient-to-r from-primary via-primary-light to-primary" />
 

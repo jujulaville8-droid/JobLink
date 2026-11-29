@@ -1,4 +1,5 @@
-export default function DashboardLoading() {
+/** The classic dashboard loading skeleton. */
+export function ClassicDashboardLoading() {
   return (
     <div
       aria-hidden="true"
@@ -40,3 +41,5 @@ export default function DashboardLoading() {
     </div>
   );
 }
+
+export default ClassicDashboardLoading;

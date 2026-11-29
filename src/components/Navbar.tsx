@@ -198,6 +198,7 @@ export default function Navbar() {
     <>
       {/* ── Static navbar ── */}
       <header
+        data-site-chrome
         className={`sticky top-0 z-50 bg-bg/95 backdrop-blur-sm ${
           pathname === "/"
             ? `transition-all duration-200 ${scrolledPastTop ? "-translate-y-full opacity-0 pointer-events-none" : "translate-y-0 opacity-100"}`
