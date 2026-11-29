@@ -32,6 +32,9 @@ import {
   ShoppingBag,
   Building2,
   Plane,
+  Briefcase,
+  Sparkles,
+  UserRound,
 } from "lucide-react";
 
 gsap.registerPlugin(useGSAP);
@@ -49,7 +52,9 @@ export type WorkspaceTransaction = {
   category: string;
   date: string;
   amount: number;
-  status: "Completed" | "Pending";
+  status: string;
+  /** Shown in place of the formatted amount, e.g. "Line cook". */
+  display?: string;
 };
 export type WorkspaceGoal = {
   id: string;
@@ -70,8 +75,51 @@ export type WorkspaceCashFlowPeriod = {
   points: WorkspaceCashFlowPoint[];
   description?: string;
 };
-export type WorkspaceAccount = { name: string; lastFour?: string };
+export type WorkspaceAccount = { name: string; lastFour?: string; detail?: string };
 export type WorkspaceBalanceChange = { percent: number; label: string };
+/** Every word the workspace shows, so it can describe more than money. */
+export type WorkspaceLabels = {
+  workspace: string;
+  tabs: [string, string, string, string];
+  headings: [string, string, string, string];
+  balance: string;
+  chart: string;
+  moneyIn: string;
+  moneyOut: string;
+  net: string;
+  activity: string;
+  activityAll: string;
+  searchPlaceholder: string;
+  goals: string;
+  goalsAll: string;
+  goalsTotal: string;
+  goalsUnit: string;
+  categories: string;
+  exportName: string;
+  emptyActivity: string;
+  emptyChart: string;
+};
+const defaultLabels: WorkspaceLabels = {
+  workspace: "Personal workspace",
+  tabs: ["Overview", "Activity", "Savings", "Reports"],
+  headings: ["Overview", "Activity", "Savings & goals", "Reports"],
+  balance: "Available balance",
+  chart: "Cash flow",
+  moneyIn: "Money in",
+  moneyOut: "Money out",
+  net: "Net cash flow",
+  activity: "Recent activity",
+  activityAll: "Transactions",
+  searchPlaceholder: "Search transactions",
+  goals: "Savings goals",
+  goalsAll: "Your goals",
+  goalsTotal: "Total saved",
+  goalsUnit: "savings goals",
+  categories: "Where it goes",
+  exportName: "transactions",
+  emptyActivity: "No transactions yet",
+  emptyChart: "No cash-flow data yet",
+};
 export interface GlassWorkspaceProps {
   brand?: string;
   userName?: string;
@@ -92,6 +140,14 @@ export interface GlassWorkspaceProps {
   theme?: "system" | "light" | "dark";
   /** Inherit complete Tailwind v4 --color-* tokens. The host owns theme switching. */
   useHostTheme?: boolean;
+  /** Replace any of the words the workspace shows. */
+  labels?: Partial<WorkspaceLabels>;
+  /** "number" shows plain counts instead of money. */
+  valueFormat?: "currency" | "number";
+  /** Show the "Adjust glass" control. */
+  showGlassControls?: boolean;
+  /** Rows for the Reports breakdown. Defaults to spending by category. */
+  breakdown?: { label: string; value: number; category?: string }[];
   className?: string;
   style?: CSSProperties;
 }
@@ -131,7 +187,15 @@ const goalProgress = (goal: WorkspaceGoal) =>
 
 function IconFor({ category }: { category: string }) {
   const Icon =
-    category === "Income"
+    category === "Applicant"
+      ? UserRound
+      : category === "Job"
+        ? Briefcase
+        : category === "Spotlight" || category === "Pro"
+          ? Sparkles
+          : category === "Payment"
+            ? CreditCard
+            : category === "Income"
       ? ArrowDownLeft
       : category === "Dining"
         ? Coffee
@@ -162,6 +226,10 @@ export default function GlassWorkspace({
   currency = "USD",
   theme = "system",
   useHostTheme = true,
+  labels: labelOverrides,
+  valueFormat = "currency",
+  showGlassControls = true,
+  breakdown,
   className = "",
   style,
 }: GlassWorkspaceProps) {
@@ -214,7 +282,10 @@ export default function GlassWorkspace({
       });
     }
   }, [currency]);
-  const format = (v: number) => money.format(Number.isFinite(v) ? v : 0);
+  const count = useMemo(() => new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }), []);
+  const format = (v: number) =>
+    (valueFormat === "number" ? count : money).format(Number.isFinite(v) ? v : 0);
+  const L = { ...defaultLabels, ...labelOverrides };
   const spent = transactions
     .filter((t) => t.amount < 0)
     .reduce((sum, t) => sum - t.amount, 0);
@@ -262,6 +333,17 @@ export default function GlassWorkspace({
         .map((item) => item.category),
     ),
   );
+
+  const rows = breakdown
+    ? breakdown.map((row) => ({ label: row.label, value: Math.max(0, row.value), icon: row.category ?? row.label }))
+    : spendingCategories.map((category) => ({
+        label: category,
+        icon: category,
+        value: transactions
+          .filter((t) => t.category === category && t.amount < 0)
+          .reduce((sum, t) => sum - t.amount, 0),
+      }));
+  const rowTotal = breakdown ? rows.reduce((sum, row) => sum + row.value, 0) : spent;
 
   useGSAP(
     () => {
@@ -331,10 +413,10 @@ export default function GlassWorkspace({
     );
     const link = document.createElement("a");
     link.href = url;
-    link.download = "transactions.csv";
+    link.download = `${L.exportName}.csv`;
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setNotice("Transactions exported.");
+    setNotice("Exported.");
   }
   const nav = (compact = false) => (
     <nav
@@ -345,8 +427,8 @@ export default function GlassWorkspace({
         <button
           key={tab.id}
           type="button"
-          aria-label={compact ? tab.label : undefined}
-          title={compact ? tab.label : undefined}
+          aria-label={compact ? L.tabs[i] : undefined}
+          title={compact ? L.tabs[i] : undefined}
           aria-current={view === tab.id ? "page" : undefined}
           onClick={() => changeView(tab.id)}
           onKeyDown={(e) => {
@@ -366,7 +448,7 @@ export default function GlassWorkspace({
           }}
         >
           <tab.icon size={18} strokeWidth={1.7} aria-hidden="true" />
-          <span>{tab.label}</span>
+          <span>{L.tabs[i]}</span>
         </button>
       ))}
     </nav>
@@ -396,14 +478,14 @@ export default function GlassWorkspace({
       <svg
         viewBox="0 0 600 185"
         role="img"
-        aria-label={`${selectedPeriod?.label ?? "Cash flow"}: money in ${format(income)}, money out ${format(expenses)}.`}
+        aria-label={`${selectedPeriod?.label ?? L.chart}: ${L.moneyIn} ${format(income)}, ${L.moneyOut} ${format(expenses)}.`}
         preserveAspectRatio="none"
       >
         <desc>
           {points
             .map(
               (point) =>
-                `${point.label}: income ${format(nonnegative(point.income))}, expenses ${format(nonnegative(point.expenses))}`,
+                `${point.label}: ${L.moneyIn} ${format(nonnegative(point.income))}, ${L.moneyOut} ${format(nonnegative(point.expenses))}`,
             )
             .join(". ")}
         </desc>
@@ -486,8 +568,7 @@ export default function GlassWorkspace({
   ) : (
     <div className="gw-empty gw-chart-empty">
       <ChartNoAxesCombined size={23} aria-hidden="true" />
-      <h3>No cash-flow data yet</h3>
-      <p>Cash flow will appear when period data is available.</p>
+      <h3>{L.emptyChart}</h3>
     </div>
   );
   const transactionList = (limit?: number) => (
@@ -515,19 +596,23 @@ export default function GlassWorkspace({
               {t.status}
             </span>
             <strong className={t.amount > 0 ? "gw-positive" : ""}>
-              {t.amount > 0 ? "+" : "−"}
-              {format(Math.abs(t.amount))}
+              {t.display ?? (
+                <>
+                  {t.amount > 0 ? "+" : "−"}
+                  {format(Math.abs(t.amount))}
+                </>
+              )}
             </strong>
           </div>
         ))
       ) : (
         <div className="gw-empty">
           <Search size={23} aria-hidden="true" />
-          <h3>{filter ? "No matching transactions" : "No transactions yet"}</h3>
+          <h3>{filter ? "Nothing matches that search" : L.emptyActivity}</h3>
           <p>
             {filter
               ? "Try another name or category."
-              : "Your activity will appear here."}
+              : "New activity will appear here."}
           </p>
           {filter && (
             <button type="button" onClick={() => setFilter("")}>
@@ -545,11 +630,7 @@ export default function GlassWorkspace({
           <div className="gw-goal" key={g.id}>
             <div className="gw-goal-top">
               <span className="gw-goal-icon">
-                {i % 2 ? (
-                  <Plane size={18} aria-hidden="true" />
-                ) : (
-                  <Target size={18} aria-hidden="true" />
-                )}
+                <Target size={18} aria-hidden="true" />
               </span>
               <strong>{g.name}</strong>
               <span>{Math.round(goalProgress(g))}%</span>
@@ -576,7 +657,7 @@ export default function GlassWorkspace({
           </div>
         ))
       ) : (
-        <p className="gw-empty">No savings goals yet.</p>
+        <p className="gw-empty">Nothing to show yet.</p>
       )}
     </div>
   );
@@ -631,10 +712,10 @@ export default function GlassWorkspace({
             </span>
             <strong>{brand}</strong>
             <span className="gw-brand-divider" />
-            <span className="gw-personal">Personal workspace</span>
+            <span className="gw-personal">{L.workspace}</span>
           </a>
           <div className="gw-toolbar">
-            <button
+            {showGlassControls && <button
               type="button"
               className="gw-adjust"
               ref={settingsTrigger}
@@ -647,7 +728,7 @@ export default function GlassWorkspace({
             >
               <Settings2 size={16} aria-hidden="true" />
               <span>Adjust glass</span>
-            </button>
+            </button>}
             {!useHostTheme && (
               <button
                 type="button"
@@ -687,16 +768,10 @@ export default function GlassWorkspace({
                 <p className="gw-greeting">
                   {view === "overview" && userName
                     ? `Welcome back, ${userName}.`
-                    : "Your personal workspace"}
+                    : L.workspace}
                 </p>
                 <h1>
-                  {view === "overview"
-                    ? "Overview"
-                    : view === "activity"
-                      ? "Activity"
-                      : view === "savings"
-                        ? "Savings & goals"
-                        : "Reports"}
+                  {L.headings[tabs.findIndex((tab) => tab.id === view)]}
                 </h1>
               </div>
               <div className="gw-heading-action">
@@ -721,7 +796,7 @@ export default function GlassWorkspace({
                   <div className="gw-overview-grid">
                     <section className="gw-panel gw-balance gw-reveal">
                       <div className="gw-panel-title">
-                        <span>Available balance</span>
+                        <span>{L.balance}</span>
                         <Wallet size={17} aria-hidden="true" />
                       </div>
                       <strong className="gw-balance-value">
@@ -750,7 +825,9 @@ export default function GlassWorkspace({
                           </span>
                           <div>
                             <strong>{account.name}</strong>
-                            {account.lastFour && (
+                            {account.detail ? (
+                              <span>{account.detail}</span>
+                            ) : account.lastFour && (
                               <span>•••• {account.lastFour.slice(-4)}</span>
                             )}
                           </div>
@@ -766,21 +843,21 @@ export default function GlassWorkspace({
                     </section>
                     <section className="gw-panel gw-cashflow gw-reveal">
                       <div className="gw-panel-title">
-                        <h2>Cash flow</h2>
+                        <h2>{L.chart}</h2>
                         {periodSelector("Chart period")}
                       </div>
                       <div className="gw-chart-summary">
                         <div>
                           <span>
                             <i />
-                            Money in
+                            {L.moneyIn}
                           </span>
                           <strong>{format(income)}</strong>
                         </div>
                         <div>
                           <span>
                             <i />
-                            Money out
+                            {L.moneyOut}
                           </span>
                           <strong>{format(expenses)}</strong>
                         </div>
@@ -791,7 +868,7 @@ export default function GlassWorkspace({
                   <div className="gw-lower-grid">
                     <section className="gw-panel gw-reveal">
                       <div className="gw-panel-title">
-                        <h2>Recent activity</h2>
+                        <h2>{L.activity}</h2>
                         <button
                           className="gw-text-button"
                           type="button"
@@ -805,7 +882,7 @@ export default function GlassWorkspace({
                     </section>
                     <section className="gw-panel gw-reveal">
                       <div className="gw-panel-title">
-                        <h2>Savings goals</h2>
+                        <h2>{L.goals}</h2>
                         <span className="gw-small-label">
                           {goals.length} active
                         </span>
@@ -819,14 +896,14 @@ export default function GlassWorkspace({
                 <section className="gw-panel gw-reveal">
                   <div className="gw-panel-title">
                     <h2>
-                      Transactions{" "}
+                      {L.activityAll}{" "}
                       <span className="gw-count">{transactions.length}</span>
                     </h2>
                     <label className="gw-search">
                       <Search size={15} aria-hidden="true" />
                       <input
-                        aria-label="Search transactions"
-                        placeholder="Search transactions"
+                        aria-label={L.searchPlaceholder}
+                        placeholder={L.searchPlaceholder}
                         value={filter}
                         onChange={(e) => setFilter(e.target.value)}
                       />
@@ -851,18 +928,18 @@ export default function GlassWorkspace({
                       <Target size={28} strokeWidth={1.3} aria-hidden="true" />
                     </span>
                     <div>
-                      <p>Total saved</p>
+                      <p>{L.goalsTotal}</p>
                       <strong>{format(totalSaved)}</strong>
                     </div>
                     <span>
-                      {goals.length} savings goals
+                      {goals.length} {L.goalsUnit}
                       <br />
                       Tracked in one place
                     </span>
                   </div>
                   <section className="gw-panel gw-reveal">
                     <div className="gw-panel-title">
-                      <h2>Your goals</h2>
+                      <h2>{L.goalsAll}</h2>
                       <span>{goals.length} active</span>
                     </div>
                     {goalList}
@@ -880,17 +957,17 @@ export default function GlassWorkspace({
                   <div className="gw-report-stats gw-reveal">
                     {[
                       {
-                        label: "Money in",
+                        label: L.moneyIn,
                         value: income,
                         icon: ArrowDownLeft,
                       },
                       {
-                        label: "Money out",
+                        label: L.moneyOut,
                         value: expenses,
                         icon: ArrowUpRight,
                       },
                       {
-                        label: "Net cash flow",
+                        label: L.net,
                         value: income - expenses,
                         icon: ChartNoAxesCombined,
                       },
@@ -908,17 +985,17 @@ export default function GlassWorkspace({
                   <div className="gw-reports-grid">
                     <section className="gw-panel gw-reveal">
                       <div className="gw-panel-title">
-                        <h2>Income & expenses</h2>
+                        <h2>{L.chart}</h2>
                         {periodSelector("Report period")}
                       </div>
                       <div className="gw-chart-legend">
                         <span>
                           <i />
-                          Money in
+                          {L.moneyIn}
                         </span>
                         <span>
                           <i />
-                          Money out
+                          {L.moneyOut}
                         </span>
                       </div>
                       {chart}
@@ -930,27 +1007,22 @@ export default function GlassWorkspace({
                     </section>
                     <section className="gw-panel gw-reveal">
                       <div className="gw-panel-title">
-                        <h2>Where it goes</h2>
+                        <h2>{L.categories}</h2>
                         <span>All supplied activity</span>
                       </div>
                       <div className="gw-category-list">
-                        {spendingCategories.map((category, i) => {
-                          const value = transactions
-                            .filter(
-                              (t) => t.category === category && t.amount < 0,
-                            )
-                            .reduce((s, t) => s - t.amount, 0);
+                        {rows.map(({ label: category, value, icon }, i) => {
                           return (
                             <div key={category}>
                               <div>
-                                <IconFor category={category} />
+                                <IconFor category={icon} />
                                 <span>{category}</span>
                                 <strong>{format(value)}</strong>
                               </div>
                               <span className="gw-category-track">
                                 <i
                                   style={{
-                                    width: `${spent ? (value / spent) * 100 : 0}%`,
+                                    width: `${rowTotal ? (value / rowTotal) * 100 : 0}%`,
                                     opacity: Math.max(0.4, 1 - i * 0.14),
                                   }}
                                 />
