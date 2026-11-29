@@ -4,6 +4,7 @@ import { AdminGlassDashboard, EmployerGlassDashboard } from '@/components/dashbo
 import type { AdminGlassData } from '@/lib/glass-dashboard/admin'
 import type { EmployerGlassData } from '@/lib/glass-dashboard/employer'
 import { chartPeriods, recentDays } from '@/lib/glass-dashboard/shared'
+import { dashboardNav } from '@/lib/dashboard-nav'
 import { verifiedPreviewEnabled } from '@/lib/verification/preview'
 
 export const dynamic = 'force-dynamic'
@@ -44,6 +45,7 @@ function employerSample(): EmployerGlassData {
       { id: 'n2', title: '1 unread message', href: '#' },
       { id: 'n3', title: 'Your company profile is 67% complete', detail: 'Add: Logo, Website', href: '#' },
     ],
+    unreadMessages: 1,
   }
 }
 
@@ -73,6 +75,7 @@ function adminSample(): AdminGlassData {
     ],
     sales: { name: 'Spotlight and Pro', detail: '3 Spotlights this month · 1 Pro employer', href: '#' },
     notifications: [{ id: 'a1', title: '1 Spotlight to schedule or put live', href: '#' }],
+    pendingApprovals: 1,
   }
 }
 
@@ -81,14 +84,17 @@ function adminSample(): AdminGlassData {
 export default async function DashboardPreviewPage({ searchParams }: { searchParams: Promise<{ role?: string }> }) {
   if (!verifiedPreviewEnabled()) notFound()
   const { role } = await searchParams
+  const options = { isAdmin: true, billing: true, verified: false, glassAdmin: true }
   if (role === 'admin') {
-    return <AdminGlassDashboard data={adminSample()} actions={<>
+    const nav = dashboardNav({ ...options, role: 'admin' })
+    return <AdminGlassDashboard nav={{ current: '/admin', sections: [{ title: 'Admin tools', links: nav.main }] }} data={adminSample()} actions={<>
       <Link href="#" className="gw-action gw-action-quiet">Classic view</Link>
       <Link href="#" className="gw-action gw-action-outline">Employer billing</Link>
       <Link href="#" className="gw-action gw-action-primary">Approvals</Link>
     </>} />
   }
-  return <EmployerGlassDashboard data={employerSample()} actions={<>
+  const nav = dashboardNav({ ...options, role: 'employer' })
+  return <EmployerGlassDashboard nav={{ current: '/dashboard', sections: [{ title: 'Employer', links: nav.main }, ...(nav.admin ? [{ title: 'Admin tools', links: nav.admin }] : [])] }} data={employerSample()} actions={<>
     <Link href="#" className="gw-action gw-action-quiet">Classic view</Link>
     <Link href="#" className="gw-action gw-action-outline">Browse candidates</Link>
     <Link href="#" className="gw-action gw-action-primary">+ Post a job</Link>

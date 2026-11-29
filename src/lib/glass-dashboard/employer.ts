@@ -26,6 +26,7 @@ export interface EmployerGlassData {
   breakdown: { label: string; value: number; category: string }[]
   plan: { name: string; detail: string; href: string }
   notifications: GlassNotice[]
+  unreadMessages: number
 }
 
 export interface EmployerCompany {
@@ -173,5 +174,6 @@ export async function loadEmployerGlass(
     breakdown,
     plan,
     notifications,
+    unreadMessages: unreadCount,
   }
 }

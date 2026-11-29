@@ -124,3 +124,35 @@ describe('glass workspace', () => {
     expect(page).toContain('Line Cook')
   })
 })
+
+describe('dashboard navigation', () => {
+  it('gives employers their pages and admins the admin tools', async () => {
+    const { dashboardNav } = await import('@/lib/dashboard-nav')
+    const employer = dashboardNav({ role: 'employer', isAdmin: false, billing: true, verified: false, glassAdmin: true })
+    expect(employer.main.map((l) => l.href)).toEqual(['/dashboard', '/my-listings', '/analytics', '/billing', '/messages', '/settings'])
+    expect(employer.admin).toBeUndefined()
+    const owner = dashboardNav({ role: 'employer', isAdmin: true, billing: true, verified: false, glassAdmin: true })
+    expect(owner.admin?.[0]).toEqual({ href: '/admin', label: 'Admin overview', icon: 'grid' })
+    expect(owner.admin?.map((l) => l.href)).toContain('/admin/employer-billing')
+    const admin = dashboardNav({ role: 'admin', isAdmin: true, billing: false, verified: false, glassAdmin: false })
+    expect(admin.main.map((l) => l.href)).not.toContain('/admin')
+    expect(admin.admin).toBeUndefined()
+  })
+})
+
+describe('full-screen glass dashboard', () => {
+  const page = renderToStaticMarkup(
+    <GlassWorkspace
+      fullscreen
+      signOutAction="/auth/signout"
+      navSections={[{ title: 'Employer', links: [{ href: '/my-listings', label: 'My Listings' }, { href: '/messages', label: 'Inbox', badge: 3 }] }]}
+    />,
+  )
+  it('covers the page and carries the site navigation', () => {
+    expect(page).toContain('data-fullscreen="true"')
+    expect(page).toContain('href="/my-listings"')
+    expect(page).toContain('>3</b>')
+    expect(page).toContain('action="/auth/signout"')
+    expect(page).toContain('aria-label="Open menu"')
+  })
+})
