@@ -15,6 +15,7 @@ import { glassDashboardFor } from "@/lib/glass-dashboard/shared";
 import { dashboardNav } from "@/lib/dashboard-nav";
 import { employerBillingEnabled } from "@/lib/employer-billing/config";
 import type { GlassNav } from "@/components/dashboard/GlassDashboards";
+import DashboardModeCookie from "@/components/dashboard/DashboardModeCookie";
 
 /** The glass dashboard's own sidebar: this account's pages, and the admin pages for admins. */
 function glassNav(role: string, isAdmin: boolean, current: string): GlassNav {
@@ -154,6 +155,8 @@ async function SeekerDashboard({ userId }: { userId: string }) {
 
   return (
     <div className="animate-fade-up">
+      {/* Tells the loading screen to stay classic next time. */}
+      <DashboardModeCookie mode="classic" />
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -566,6 +569,8 @@ async function EmployerDashboard({ userId, claimedId }: { userId: string; claime
 
   return (
     <div className="animate-fade-up">
+      {/* Tells the loading screen to stay classic next time. */}
+      <DashboardModeCookie mode="classic" />
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -1001,6 +1006,7 @@ async function AdminDashboard() {
 
   return (
     <div>
+      <DashboardModeCookie mode="classic" />
       <h1 className="font-display text-2xl text-text sm:text-3xl">Admin Dashboard</h1>
       <p className="mt-1 text-text-light mb-6">Platform overview and management.</p>
 

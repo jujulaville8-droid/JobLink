@@ -179,6 +179,8 @@ export interface GlassWorkspaceProps {
   signOutAction?: string;
   /** Where the brand links to. */
   brandHref?: string;
+  /** Replaces the plain avatar circle at the top right with a real account menu. */
+  accountMenu?: ReactNode;
   /** "separate" scales each chart line to its own maximum, so a small series stays readable. */
   chartScale?: "shared" | "separate";
   /** The third Reports figure: first minus second, or first per second. */
@@ -282,6 +284,7 @@ export default function GlassWorkspace({
   navSections,
   signOutAction,
   brandHref,
+  accountMenu,
   netMode = "difference",
   showGoalsTotal = true,
   breakdown,
@@ -883,11 +886,11 @@ export default function GlassWorkspace({
               <Bell size={17} aria-hidden="true" />
               {(notifications === undefined || notifications.length > 0) && <i />}
             </button>
-            {userName && (
+            {accountMenu ?? (userName && (
               <span className="gw-avatar" title={userName}>
                 {userName.slice(0, 1).toUpperCase()}
               </span>
-            )}
+            ))}
           </div>
         </header>
         <div className="gw-stage">
@@ -2642,6 +2645,100 @@ const styles = `
   gap: 2px;
   background: var(--gw-popover);
 }
+.gw-account-menu {
+  position: relative;
+}
+.gw-account-trigger {
+  display: flex !important;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 10px 4px 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--gw-panel) 65%, transparent) !important;
+  box-shadow: inset 0 0 0 1px var(--gw-line);
+}
+.gw-account-trigger:hover,
+.gw-account-trigger[aria-expanded="true"] {
+  box-shadow: inset 0 0 0 1px var(--gw-accent);
+}
+.gw-account-trigger img,
+.gw-account-initial {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+}
+.gw-account-initial {
+  display: grid;
+  place-items: center;
+  background: var(--gw-brand);
+  color: var(--gw-brand-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.gw-account-text {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  line-height: 1.2;
+  max-width: 150px;
+}
+.gw-account-text strong {
+  font-size: 12px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gw-account-text small {
+  font-size: 11px;
+  color: var(--gw-muted);
+}
+.gw-account-popover {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  z-index: 30;
+  width: 260px;
+  padding: 8px;
+  border-radius: 16px;
+  background: var(--gw-popover);
+  box-shadow: inset 0 1px 0 var(--gw-soft-edge), 0 24px 60px var(--gw-popover-shadow);
+  backdrop-filter: blur(18px);
+}
+.gw-account-popover button {
+  display: flex !important;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 10px;
+  font-size: 13px !important;
+  text-align: left;
+}
+.gw-account-popover button svg {
+  opacity: 0.7;
+}
+.gw-account-popover button:hover:not(:disabled) {
+  background: var(--gw-control-hover);
+}
+.gw-account-heading {
+  padding: 6px 10px 4px;
+  font-size: 11px !important;
+  color: var(--gw-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gw-account-divider {
+  height: 1px;
+  margin: 6px 4px;
+  background: var(--gw-line);
+}
+.gw-account-signout {
+  color: #b42318 !important;
+}
 .gw-row-link {
   text-decoration: none;
   border-radius: 10px;
@@ -2811,8 +2908,13 @@ const styles = `
     width: 25px;
     height: 25px;
   }
-  .gw-avatar {
+  .gw-avatar,
+  .gw-account-text,
+  .gw-account-trigger > svg {
     display: none !important;
+  }
+  .gw-account-trigger {
+    padding: 3px !important;
   }
   .gw-adjust {
     padding: 8px;
@@ -3009,6 +3111,54 @@ const styles = `
     max-height: calc(100svh - 110px);
   }
 }
+/* The top bar's menus open over the panels below it. */
+.gw-topbar {
+  z-index: 10;
+}
+.gw-segment button {
+  white-space: nowrap;
+}
+@media (max-width: 700px) {
+  .gw-mobile-nav .gw-dock {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .gw-root .gw-mobile-nav .gw-dock button {
+    flex: none;
+    font-size: 12px;
+    padding: 9px 11px;
+  }
+  .gw-chart-months > span:nth-child(even) {
+    display: none;
+  }
+}
+/* Readable sizes: nothing below 11px, list and card text at 13-14px. */
+.gw-root .gw-panel-title { font-size: 13px; }
+.gw-root .gw-panel-title h2 { font-size: 16px; }
+.gw-root .gw-transaction-name strong,
+.gw-root .gw-transaction > strong,
+.gw-root .gw-goal-top strong { font-size: 14px; }
+.gw-root .gw-transaction-name span,
+.gw-root .gw-goal p,
+.gw-root .gw-goal-top > span:last-child,
+.gw-root .gw-transaction-status,
+.gw-root .gw-balance-meta,
+.gw-root .gw-account span,
+.gw-root .gw-text-button { font-size: 12px !important; }
+.gw-root .gw-account strong { font-size: 13px; }
+.gw-root .gw-chart-summary span,
+.gw-root .gw-chart-legend,
+.gw-root .gw-segment,
+.gw-root .gw-report-stats section > span,
+.gw-root .gw-chart-footnote { font-size: 12px !important; }
+.gw-root .gw-chart-labels,
+.gw-root .gw-chart-months { font-size: 11px !important; }
+.gw-root .gw-segment button { padding: 6px 10px; }
+.gw-root .gw-dock button { font-size: 12px; }
+.gw-root .gw-footer { font-size: 11px; }
+.gw-root .gw-search input { font-size: 13px; }
+.gw-root .gw-category-list > div > div { font-size: 13px; }
+.gw-root .gw-greeting { font-size: 14px; }
 @media (prefers-reduced-motion: reduce) {
   .gw-root * {
     scroll-behavior: auto !important;

@@ -10,6 +10,8 @@ import type { DashboardLink } from '@/lib/dashboard-nav'
 import type { AdminGlassData } from '@/lib/glass-dashboard/admin'
 import type { EmployerGlassData } from '@/lib/glass-dashboard/employer'
 import { glassMaterial, glassTheme } from './glass-theme'
+import DashboardModeCookie from './DashboardModeCookie'
+import GlassAccountMenu from './GlassAccountMenu'
 
 const ICONS: Record<string, LucideIcon> = {
   grid: LayoutGrid, list: List, 'bar-chart': BarChart3, mail: Mail, settings: Settings, star: Star, user: User,
@@ -31,11 +33,13 @@ function navSections(nav: GlassNav, badges: Record<string, number>): WorkspaceNa
     .filter((section) => section.links.length)
 }
 
-const frame = { fullscreen: true, signOutAction: '/auth/signout', brandHref: '/' }
+const frame = { fullscreen: true, signOutAction: '/auth/signout', brandHref: '/', accountMenu: <GlassAccountMenu /> }
 
 /** The employer dashboard on the glass workspace. Data comes from loadEmployerGlass. */
 export function EmployerGlassDashboard({ data, actions, banner, nav }: { data: EmployerGlassData; actions?: ReactNode; banner?: ReactNode; nav?: GlassNav }) {
   return (
+    <>
+    <DashboardModeCookie mode="glass" />
     <GlassWorkspace
       {...(nav ? { ...frame, navSections: navSections(nav, { '/messages': data.unreadMessages }) } : {})}
       brand="JobLink"
@@ -83,12 +87,15 @@ export function EmployerGlassDashboard({ data, actions, banner, nav }: { data: E
       breakdown={data.breakdown}
       notifications={data.notifications}
     />
+    </>
   )
 }
 
 /** The admin overview on the glass workspace. Data comes from loadAdminGlass. */
 export function AdminGlassDashboard({ data, actions, nav }: { data: AdminGlassData; actions?: ReactNode; nav?: GlassNav }) {
   return (
+    <>
+    <DashboardModeCookie mode="glass" />
     <GlassWorkspace
       {...(nav ? { ...frame, navSections: navSections(nav, { '/admin/approvals': data.pendingApprovals }) } : {})}
       brand="JobLink"
@@ -137,5 +144,6 @@ export function AdminGlassDashboard({ data, actions, nav }: { data: AdminGlassDa
       breakdown={data.breakdown}
       notifications={data.notifications}
     />
+    </>
   )
 }
