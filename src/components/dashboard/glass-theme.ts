@@ -54,8 +54,6 @@ export const glassTheme = {
   '--gw-toast-ink': '#fff',
   '--gw-highlight': '#fff',
   fontFamily: 'var(--font-body), system-ui, sans-serif',
-  minHeight: 'auto',
-  borderRadius: 28,
 } as CSSProperties
 
 export const glassMaterial = { blur: 22, opacity: 0.55, saturation: 1.15, edge: 0.7, tint: '#ffffff' }

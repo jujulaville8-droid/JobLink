@@ -8,45 +8,8 @@ import PendingApprovalsBadge from "@/components/PendingApprovalsBadge";
 import { verificationEnabled } from "@/lib/verification/server";
 import { employerBillingEnabled } from "@/lib/employer-billing/config";
 import { glassDashboardFor } from "@/lib/glass-dashboard/shared";
+import { dashboardNav, type DashboardLink } from "@/lib/dashboard-nav";
 import { VerifiedFlagProvider } from "@/components/verification/VerifiedFlag";
-
-const seekerLinks = [
-  { href: "/dashboard", label: "Dashboard", icon: "grid" },
-  { href: "/profile", label: "My Profile", icon: "user" },
-  { href: "/profile/cv", label: "Resume Builder", icon: "file-text" },
-  { href: "/jobs", label: "Browse Jobs", icon: "search" },
-  { href: "/applications", label: "My Applications", icon: "file-text" },
-  { href: "/messages", label: "Messages", icon: "mail" },
-  { href: "/saved", label: "Saved Jobs", icon: "bookmark" },
-  { href: "/alerts", label: "Job Alerts", icon: "bell" },
-  { href: "/settings", label: "Settings", icon: "settings" },
-];
-
-const employerLinks = [
-  { href: "/dashboard", label: "Dashboard", icon: "grid" },
-  { href: "/my-listings", label: "My Listings", icon: "list" },
-  { href: "/analytics", label: "Analytics", icon: "bar-chart" },
-  { href: "/messages", label: "Inbox", icon: "mail" },
-  { href: "/settings", label: "Settings", icon: "settings" },
-];
-
-const adminLinks = [
-  { href: "/dashboard", label: "Dashboard", icon: "grid" },
-  { href: "/admin/inbox", label: "Applicant Inbox", icon: "mail" },
-  { href: "/admin/applications", label: "Applications", icon: "file-text" },
-  { href: "/admin/post-job", label: "Post a Job", icon: "plus-circle" },
-  { href: "/admin/jobs", label: "Company Claim Links", icon: "building" },
-  { href: "/admin/companies", label: "Company Logos", icon: "building" },
-  { href: "/admin/users", label: "Users", icon: "users" },
-  { href: "/admin/approvals", label: "Job Approvals", icon: "check-circle" },
-  { href: "/admin/reports", label: "Reports", icon: "alert-triangle" },
-  { href: "/admin/analytics", label: "Analytics", icon: "bar-chart" },
-  { href: "/admin/featured", label: "Featured Jobs", icon: "star" },
-  { href: "/admin/emails", label: "Emails", icon: "send" },
-  { href: "/admin/testimonials", label: "Hiring Stories", icon: "star" },
-  { href: "/admin/employer-enquiries", label: "Employer Requests", icon: "mail" },
-  { href: "/admin/resume-writing", label: "Résumé Orders", icon: "file-text" },
-];
 
 export default async function DashboardLayout({
   children,
@@ -80,41 +43,24 @@ export default async function DashboardLayout({
 
   const role = (userData?.role as string) ?? (user.user_metadata?.role as string) ?? "seeker";
 
-  // JobLink Verified adds one link each for job seekers and admins, and only
-  // while it is switched on. Admins always get the two-step login page.
+  // The links live in lib/dashboard-nav, shared with the glass dashboard's own sidebar.
+  const nav = dashboardNav({
+    role,
+    isAdmin: userData.is_admin === true,
+    billing: employerBillingEnabled(),
+    verified: verificationEnabled(),
+    glassAdmin: glassDashboardFor(true),
+  });
   const verified = verificationEnabled();
-  const seekerNav = verified
-    ? [...seekerLinks.slice(0, 5), { href: "/verification", label: "Verified", icon: "shield" }, ...seekerLinks.slice(5)]
-    : seekerLinks;
-  // Employer pricing adds Billing for employers and the billing queue for admins.
-  const billing = employerBillingEnabled();
-  const employerNav = billing
-    ? [...employerLinks.slice(0, 3), { href: "/billing", label: "Billing", icon: "star" }, ...employerLinks.slice(3)]
-    : employerLinks;
-  // The glass admin overview lives at /admin while GLASS_DASHBOARD shows it to admins.
-  const adminNav = [
-    ...(glassDashboardFor(true) && role !== "admin" ? [{ href: "/admin", label: "Admin overview", icon: "grid" }] : []),
-    ...adminLinks,
-    ...(billing ? [{ href: "/admin/employer-billing", label: "Employer billing", icon: "star" }] : []),
-    ...(verified ? [{ href: "/admin/verifications", label: "Verifications", icon: "shield" }] : []),
-    { href: "/two-step", label: "Two-step login", icon: "shield" },
-  ];
-
-  const baseLinks =
-    role === "admin"
-      ? adminNav
-      : role === "employer"
-        ? employerNav
-        : seekerNav;
 
   // Inject badges into sidebar links
-  const decorateLink = (link: typeof adminLinks[number]) => {
+  const decorateLink = (link: DashboardLink) => {
     if (link.href === "/messages") return { ...link, badge: <UnreadBadge /> };
     if (link.href === "/admin/approvals") return { ...link, badge: <PendingApprovalsBadge /> };
     return link;
   };
-  const navLinks = baseLinks.map(decorateLink);
-  const applicationLinks = userData.is_admin === true ? adminNav.map(decorateLink) : undefined;
+  const navLinks = nav.main.map(decorateLink);
+  const applicationLinks = userData.is_admin === true ? (nav.admin ?? nav.main).map(decorateLink) : undefined;
 
   return (
     <>

@@ -14,6 +14,7 @@ export interface AdminGlassData {
   breakdown: { label: string; value: number; category: string }[]
   sales: { name: string; detail: string; href: string }
   notifications: GlassNotice[]
+  pendingApprovals: number
 }
 
 type Nested<T> = T | T[] | null | undefined
@@ -122,5 +123,6 @@ export async function loadAdminGlass(db: SupabaseClient, now = new Date()): Prom
     breakdown,
     sales,
     notifications,
+    pendingApprovals: pending,
   }
 }

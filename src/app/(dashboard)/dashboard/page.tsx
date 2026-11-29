@@ -12,6 +12,21 @@ import DashboardNudge from "@/components/cv/DashboardNudge";
 import { loadHiringQueue } from "@/lib/shortlist/load";
 import { AdminGlassDashboard, EmployerGlassDashboard } from "@/components/dashboard/GlassDashboards";
 import { glassDashboardFor } from "@/lib/glass-dashboard/shared";
+import { dashboardNav } from "@/lib/dashboard-nav";
+import { employerBillingEnabled } from "@/lib/employer-billing/config";
+import type { GlassNav } from "@/components/dashboard/GlassDashboards";
+
+/** The glass dashboard's own sidebar: this account's pages, and the admin pages for admins. */
+function glassNav(role: string, isAdmin: boolean, current: string): GlassNav {
+  const nav = dashboardNav({ role, isAdmin, billing: employerBillingEnabled(), verified: verificationEnabled(), glassAdmin: glassDashboardFor(true) });
+  return {
+    current,
+    sections: [
+      { title: role === "admin" ? "Admin tools" : role === "employer" ? "Employer" : "Account", links: nav.main },
+      ...(nav.admin ? [{ title: "Admin tools", links: nav.admin }] : []),
+    ],
+  };
+}
 
 const STATUS_COLORS: Record<ApplicationStatus, string> = {
   applied: "bg-primary/10 text-primary",
@@ -391,7 +406,7 @@ async function SeekerDashboard({ userId }: { userId: string }) {
 
 // ----- Employer Dashboard -----
 // ----- Glass dashboards (GLASS_DASHBOARD) -----
-async function GlassEmployer({ userId, claimedId }: { userId: string; claimedId?: string }) {
+async function GlassEmployer({ userId, claimedId, isAdmin }: { userId: string; claimedId?: string; isAdmin: boolean }) {
   const supabase = await createClient();
   const { data: company } = await supabase.from("companies").select("*").eq("user_id", userId).single();
   if (!company) redirect("/company-profile");
@@ -402,6 +417,7 @@ async function GlassEmployer({ userId, claimedId }: { userId: string; claimedId?
   return (
     <EmployerGlassDashboard
       data={data}
+      nav={glassNav("employer", isAdmin, "/dashboard")}
       banner={claimed ? <p role="status" className="rounded-xl bg-emerald-50 p-3 text-emerald-800">You now manage {data.companyName}. Your existing jobs and applications are ready.</p> : undefined}
       actions={<>
         <Link href="/dashboard?classic=1" className="gw-action gw-action-quiet">Classic view</Link>
@@ -419,6 +435,7 @@ async function GlassAdmin({ classicHref }: { classicHref: string }) {
   return (
     <AdminGlassDashboard
       data={data}
+      nav={glassNav("admin", true, "/dashboard")}
       actions={<>
         <Link href={classicHref} className="gw-action gw-action-quiet">Classic view</Link>
         <Link href="/admin/employer-billing" className="gw-action gw-action-outline">Employer billing</Link>
@@ -1023,7 +1040,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   }
 
   if (role === "employer") {
-    return glass ? <GlassEmployer userId={user.id} claimedId={claimed} /> : <EmployerDashboard userId={user.id} claimedId={claimed} />;
+    return glass ? <GlassEmployer userId={user.id} claimedId={claimed} isAdmin={userData?.is_admin === true} /> : <EmployerDashboard userId={user.id} claimedId={claimed} />;
   }
 
   return <SeekerDashboard userId={user.id} />;

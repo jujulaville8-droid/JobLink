@@ -37,6 +37,8 @@ import {
   type LucideIcon,
   Sparkles,
   UserRound,
+  Menu,
+  LogOut,
 } from "lucide-react";
 
 gsap.registerPlugin(useGSAP);
@@ -87,6 +89,8 @@ export type WorkspaceCashFlowPeriod = {
 };
 export type WorkspaceAccount = { name: string; lastFour?: string; detail?: string; href?: string };
 export type WorkspaceNotification = { id: string; title: string; detail?: string; href?: string };
+export type WorkspaceNavLink = { href: string; label: string; icon?: LucideIcon; badge?: number };
+export type WorkspaceNavSection = { title: string; links: WorkspaceNavLink[] };
 export type WorkspaceBalanceChange = { percent: number; label: string };
 /** Every word the workspace shows, so it can describe more than money. */
 export type WorkspaceLabels = {
@@ -167,6 +171,14 @@ export interface GlassWorkspaceProps {
   banner?: ReactNode;
   /** Icons for the four tabs. */
   tabIcons?: [LucideIcon, LucideIcon, LucideIcon, LucideIcon];
+  /** Fill the whole window, above the host page's own header and sidebar. */
+  fullscreen?: boolean;
+  /** Turns the icon rail into a full sidebar: the four views, then these links. */
+  navSections?: WorkspaceNavSection[];
+  /** Adds a Sign out button to the sidebar, posting to this URL. */
+  signOutAction?: string;
+  /** Where the brand links to. */
+  brandHref?: string;
   /** "separate" scales each chart line to its own maximum, so a small series stays readable. */
   chartScale?: "shared" | "separate";
   /** The third Reports figure: first minus second, or first per second. */
@@ -266,6 +278,10 @@ export default function GlassWorkspace({
   banner,
   tabIcons,
   chartScale = "shared",
+  fullscreen = false,
+  navSections,
+  signOutAction,
+  brandHref,
   netMode = "difference",
   showGoalsTotal = true,
   breakdown,
@@ -286,6 +302,7 @@ export default function GlassWorkspace({
   const [filter, setFilter] = useState("");
   const [notice, setNotice] = useState("");
   const [alerts, setAlerts] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [backgroundFailed, setBackgroundFailed] = useState(false);
   useEffect(
     () => setMaterial(normalize(glass)),
@@ -461,6 +478,55 @@ export default function GlassWorkspace({
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     setNotice("Exported.");
   }
+  const sidebar = (drawer = false) => (
+    <nav
+      className={drawer ? "gw-drawer gw-glass" : "gw-sidebar gw-glass"}
+      aria-label={drawer ? "Menu" : "Dashboard navigation"}
+    >
+      <p className="gw-sidebar-title">{L.workspace}</p>
+      {tabs.map((tab, i) => {
+        const Icon = tabIcons?.[i] ?? tab.icon;
+        return (
+          <button
+            key={tab.id}
+            type="button"
+            className="gw-side-link"
+            aria-current={view === tab.id ? "page" : undefined}
+            onClick={() => {
+              changeView(tab.id);
+              setMenuOpen(false);
+            }}
+          >
+            <Icon size={17} strokeWidth={1.7} aria-hidden="true" />
+            <span>{L.tabs[i]}</span>
+          </button>
+        );
+      })}
+      {navSections?.map((section) => (
+        <div className="gw-side-section" key={section.title}>
+          <p className="gw-sidebar-title">{section.title}</p>
+          {section.links.map((link) => {
+            const Icon = link.icon ?? ArrowRight;
+            return (
+              <a key={`${section.title}-${link.href}`} className="gw-side-link" href={link.href}>
+                <Icon size={17} strokeWidth={1.7} aria-hidden="true" />
+                <span>{link.label}</span>
+                {!!link.badge && <b className="gw-side-badge">{link.badge > 99 ? "99+" : link.badge}</b>}
+              </a>
+            );
+          })}
+        </div>
+      ))}
+      {signOutAction && (
+        <form action={signOutAction} method="POST" className="gw-side-signout">
+          <button type="submit" className="gw-side-link">
+            <LogOut size={17} strokeWidth={1.7} aria-hidden="true" />
+            <span>Sign out</span>
+          </button>
+        </form>
+      )}
+    </nav>
+  );
   const nav = (compact = false) => (
     <nav
       className={compact ? "gw-rail gw-glass" : "gw-dock gw-glass"}
@@ -713,6 +779,8 @@ export default function GlassWorkspace({
       ref={root}
       className={`gw-root ${className}`}
       data-theme={useHostTheme ? "system" : localTheme}
+      data-fullscreen={fullscreen || undefined}
+      data-sidebar={navSections ? true : undefined}
       data-host-theme={useHostTheme}
       style={
         {
@@ -730,6 +798,7 @@ export default function GlassWorkspace({
         if (e.key === "Escape") {
           if (settingsOpen) closeSettings();
           setAlerts(false);
+          setMenuOpen(false);
         }
       }}
     >
@@ -745,10 +814,25 @@ export default function GlassWorkspace({
       <div className="gw-room-shade" aria-hidden="true" />
       <div className="gw-workspace">
         <header className="gw-topbar gw-glass">
+          {navSections && (
+            <button
+              type="button"
+              className="gw-icon-button gw-menu-button"
+              aria-label="Open menu"
+              aria-expanded={menuOpen}
+              onClick={() => {
+                setMenuOpen(!menuOpen);
+                setAlerts(false);
+              }}
+            >
+              <Menu size={19} aria-hidden="true" />
+            </button>
+          )}
           <a
             className="gw-brand"
-            href="#"
+            href={brandHref ?? "#"}
             onClick={(e) => {
+              if (brandHref) return;
               e.preventDefault();
               changeView("overview");
             }}
@@ -807,7 +891,7 @@ export default function GlassWorkspace({
           </div>
         </header>
         <div className="gw-stage">
-          {nav(true)}
+          {navSections ? sidebar() : nav(true)}
           <main className="gw-main gw-glass">
             <div className="gw-view-heading">
               <div>
@@ -1099,9 +1183,15 @@ export default function GlassWorkspace({
                 </span>
               </footer>
             )}
-            <div className="gw-desktop-dock">{nav()}</div>
+            {!navSections && <div className="gw-desktop-dock">{nav()}</div>}
           </main>
         </div>
+        {menuOpen && navSections && (
+          <>
+            <button type="button" className="gw-drawer-backdrop" aria-label="Close menu" onClick={() => setMenuOpen(false)} />
+            {sidebar(true)}
+          </>
+        )}
         {alerts && (
           <aside
             className="gw-notifications gw-glass"
@@ -2431,6 +2521,127 @@ const styles = `
   padding: 35px 15px;
   min-height: 160px;
 }
+.gw-root[data-fullscreen] {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 100svh;
+  border-radius: 0;
+}
+.gw-root[data-fullscreen] .gw-workspace {
+  width: min(1440px, 100%);
+}
+.gw-root[data-fullscreen] .gw-room {
+  position: fixed;
+}
+.gw-root[data-sidebar] .gw-main {
+  padding-bottom: 34px;
+}
+.gw-sidebar {
+  position: sticky;
+  top: 20px;
+  flex: none;
+  width: 232px;
+  max-height: calc(100svh - 120px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--gw-scrollbar) transparent;
+  border-radius: 23px;
+  padding: 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.gw-sidebar-title {
+  font-size: 10px !important;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gw-muted);
+  padding: 4px 10px 6px;
+}
+.gw-side-section {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--gw-line);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.gw-side-link {
+  display: flex !important;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 11px;
+  font-size: 13px !important;
+  text-align: left;
+  text-decoration: none;
+  color: var(--gw-ink) !important;
+}
+.gw-side-link svg {
+  flex: none;
+  opacity: 0.75;
+}
+.gw-side-link:hover {
+  background: var(--gw-hover);
+}
+.gw-side-link[aria-current] {
+  background: var(--gw-rail-active);
+  box-shadow: 0 3px 8px var(--gw-soft-shadow);
+  color: var(--gw-accent) !important;
+  font-weight: 600;
+}
+.gw-side-link[aria-current] svg {
+  opacity: 1;
+}
+.gw-side-badge {
+  margin-left: auto;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--gw-accent);
+  color: var(--gw-button-ink);
+  font-size: 10px;
+  font-weight: 600;
+  text-align: center;
+}
+.gw-side-signout {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--gw-line);
+}
+.gw-side-signout .gw-side-link {
+  color: #b42318 !important;
+}
+.gw-menu-button {
+  display: none !important;
+}
+.gw-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 24;
+  background: #0a2e2f33 !important;
+  cursor: default;
+}
+.gw-drawer {
+  position: fixed;
+  z-index: 25;
+  top: 10px;
+  bottom: 10px;
+  left: 10px;
+  width: min(300px, calc(100% - 20px));
+  overflow-y: auto;
+  border-radius: 22px;
+  padding: 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--gw-popover);
+}
 .gw-row-link {
   text-decoration: none;
   border-radius: 10px;
@@ -2550,8 +2761,12 @@ const styles = `
   .gw-main {
     padding: 25px 23px 92px;
   }
-  .gw-rail {
+  .gw-rail,
+  .gw-sidebar {
     display: none;
+  }
+  .gw-menu-button {
+    display: grid !important;
   }
   .gw-balance-value {
     font-size: 32px;
