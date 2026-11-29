@@ -90,18 +90,10 @@
   align-self: flex-end;
   margin-bottom: 4px;
 }
-/* Pages crossfade: the old page and the new one overlap, so there is never a blank frame. */
-::view-transition-group(.gw-page) {
-  animation-duration: 200ms;
-}
-::view-transition-old(.gw-page) {
-  animation: 140ms ease-out both gw-page-out;
-}
-::view-transition-new(.gw-page) {
-  animation: 200ms cubic-bezier(.22, 1, .36, 1) 30ms both gw-page-in;
-}
-@keyframes gw-page-out {
-  to { opacity: 0; }
+/* Each new page fades in. Opacity only, so fixed dialogs and sticky headers inside pages are
+   unaffected, and nothing can stay hidden: the animation ends at the page's normal state. */
+.gw-page-enter {
+  animation: gw-page-in 180ms cubic-bezier(.22, 1, .36, 1);
 }
 @keyframes gw-page-in {
   from { opacity: 0; }
@@ -139,13 +131,8 @@
   0% { transform: translateX(-100%); }
   100% { transform: translateX(260%); }
 }
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-}
 @media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(.gw-page),
-  ::view-transition-new(.gw-page) {
+  .gw-page-enter {
     animation: none;
   }
   .gw-progress[data-active]::before {

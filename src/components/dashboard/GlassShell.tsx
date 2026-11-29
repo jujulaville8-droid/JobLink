@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { ViewTransition, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import {
   AlertTriangle, BarChart3, Bookmark, Briefcase, Home, MessageCircle, Building2, CheckCircle2, FileText, Inbox, Layers, LayoutGrid, List, LogOut,
   Mail, Menu, PlusCircle, Search, Send, Settings, Shield, Star, User, Users, X, type LucideIcon,
@@ -148,9 +148,10 @@ export default function GlassShell({ sections, workspace, tabs = [], action, chi
       <div className="gw-shell-stage">
         <div className="gw-root gw-chrome gw-chrome-side" data-theme="light" style={chrome}>{nav(false)}</div>
         <div className={`gw-shell-main ${isRouteActive(pathname, '/admin/applications') ? applicationStyles.applicationsShell : ''}`}>
-          <ViewTransition default="gw-page">
-            <div className="gw-shell-page">{children}</div>
-          </ViewTransition>
+          {/* A plain CSS fade on each new page. View Transitions were tried here, but a page that
+              streams in parts (like the job seeker home) started a second transition before the
+              first ended, and the browser could leave the page frozen mid-fade, nearly blank. */}
+          <div key={pathname} className="gw-shell-page gw-page-enter">{children}</div>
         </div>
       </div>
       {tabs.length > 0 && (
