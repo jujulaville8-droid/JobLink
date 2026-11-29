@@ -5,7 +5,7 @@ vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => ({}) }))
 
 import { change, chartPeriods, glassDashboardFor, monthWindows, perDay, readPages, recentDays, relativeDay } from '@/lib/glass-dashboard/shared'
 import { calculateCompanyCompletion } from '@/lib/glass-dashboard/completion'
-import { applicantName } from '@/lib/glass-dashboard/employer'
+import { applicantName, readViewCounts } from '@/lib/glass-dashboard/employer'
 import GlassWorkspace from '@/components/ui/adjustable-glass-dashboard'
 
 describe('glass dashboard switch', () => {
@@ -81,6 +81,30 @@ describe('reading past the 1,000 row cap', () => {
   })
 })
 
+describe('job view counts', () => {
+  const service = (pages: { data: unknown[] | null; error: unknown }[], calls: [number, number][]) => ({
+    rpc: () => {
+      const query = { order: () => query, range: (from: number, to: number) => { calls.push([from, to]); return Promise.resolve(pages[calls.length - 1]) } }
+      return query
+    },
+  }) as never
+
+  it('reads past the 1,000 row cap in a stable order', async () => {
+    const calls: [number, number][] = []
+    const full = Array.from({ length: 1000 }, (_, i) => ({ job_id: `j${i}`, day: '2026-11-01', views: 1 }))
+    const result = await readViewCounts(service([{ data: full, error: null }, { data: full.slice(0, 5), error: null }], calls), 'c', 's', 'e')
+    expect(result.data).toHaveLength(1005)
+    expect(calls).toEqual([[0, 999], [1000, 1999]])
+  })
+
+  it('treats a failed page as no views rather than a partial count', async () => {
+    const full = Array.from({ length: 1000 }, () => ({ job_id: 'j', day: '2026-11-01', views: 1 }))
+    const result = await readViewCounts(service([{ data: full, error: null }, { data: null, error: new Error('down') }], []), 'c', 's', 'e')
+    expect(result.data).toBeNull()
+    expect(result.error).toBeTruthy()
+  })
+})
+
 describe('employer details', () => {
   it('shows only a first name and an initial', () => {
     expect(applicantName({ first_name: 'Kerisha', last_name: 'james' })).toBe('Kerisha J.')
@@ -114,6 +138,15 @@ describe('glass workspace', () => {
     expect(page).not.toContain('$47')
     expect(page).toContain('Job views')
     expect(page).not.toContain('Adjust glass')
+  })
+
+  it('labels a small count chart with whole numbers', () => {
+    const small = renderToStaticMarkup(
+      <GlassWorkspace valueFormat="number" showGlassControls={false}
+        cashFlowPeriods={[{ id: 'week', label: '7 days', points: [{ label: 'Mon', income: 0, expenses: 1 }, { label: 'Tue', income: 1, expenses: 0 }] }]} />,
+    )
+    const labels = [...small.matchAll(/<div class="gw-chart-labels">(.*?)<\/div>/g)][0]?.[1]
+    expect(labels).toBe('<span>2</span><span>1</span><span>0</span>')
   })
 
   it('links rows, jobs and the plan', () => {
@@ -208,6 +241,20 @@ describe('glass frame', () => {
     expect(html).not.toMatch(/href="\/dashboard"[^>]*aria-current/)
     expect(html).toContain('action="/auth/signout"')
     expect(html).toContain('owner')
+  })
+
+  it.each([
+    ['/candidates/abc', '/browse-candidates'],
+    ['/post-job', '/my-listings'],
+  ])('lights up the parent link on %s', async (path, parent) => {
+    const { activeHref } = await import('@/components/dashboard/GlassShell')
+    const sections = [{ title: 'Employer', links: [
+      { href: '/dashboard', label: 'Dashboard', icon: 'grid' },
+      { href: '/browse-candidates', label: 'Browse Candidates', icon: 'users' },
+      { href: '/my-listings', label: 'My Listings', icon: 'list' },
+    ] }]
+    expect(activeHref(path, sections)).toBe(parent)
+    expect(activeHref(path, [{ title: 'Seeker', links: [{ href: '/dashboard', label: 'Dashboard', icon: 'grid' }] }])).toBeNull()
   })
 })
 

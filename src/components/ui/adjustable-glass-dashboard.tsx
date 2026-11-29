@@ -380,9 +380,13 @@ export default function GlassWorkspace({
   );
   const chartX = (index: number) =>
     points.length === 1 ? 300 : (index * 600) / (points.length - 1);
+  // Counts are whole numbers, so the top of the scale is rounded up to an even
+  // one: the middle label is then whole too (2 / 1 / 0, never 1 / 1 / 0).
+  const scaleTop = (value: number) =>
+    valueFormat === "number" ? Math.max(2, Math.ceil(value / 2) * 2) : value;
   const seriesMaximum = {
-    income: chartScale === "separate" ? Math.max(1, ...points.map((point) => nonnegative(point.income))) : chartMaximum,
-    expenses: chartScale === "separate" ? Math.max(1, ...points.map((point) => nonnegative(point.expenses))) : chartMaximum,
+    income: scaleTop(chartScale === "separate" ? Math.max(1, ...points.map((point) => nonnegative(point.income))) : chartMaximum),
+    expenses: scaleTop(chartScale === "separate" ? Math.max(1, ...points.map((point) => nonnegative(point.expenses))) : chartMaximum),
   };
   const chartY = (value: number, key: "income" | "expenses" = "income") =>
     180 - (nonnegative(value) / seriesMaximum[key]) * 160;

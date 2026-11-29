@@ -96,7 +96,7 @@ async function AuthenticatedDashboard({ children }: { children: React.ReactNode 
       <>
         {/* The site header, footer and mobile tab bar give way to the dashboard's own top bar and sidebar. */}
         <style>{"[data-site-chrome]{display:none!important}#main-content{padding-bottom:0!important}"}</style>
-        <GlassShell sections={sections} tabs={shellTabs(role)} action={action} workspace={workspace} jobsHref={browseJobs.href}>
+        <GlassShell sections={sections} tabs={shellTabs(role)} action={action} workspace={workspace} jobsHref={browseJobs.href} role={role} isAdmin={isAdmin}>
           <VerifiedFlagProvider enabled={verified}>{children}</VerifiedFlagProvider>
         </GlassShell>
         <PresenceHeartbeat />
@@ -134,7 +134,17 @@ async function AuthenticatedDashboard({ children }: { children: React.ReactNode 
           </div>
         </div>
       </aside>
-    }><VerifiedFlagProvider enabled={verified}>{children}</VerifiedFlagProvider></DashboardCanvas>
+    }>
+      {/* The sidebar, and its switch, is hidden on phones; keep a way back to the new dashboard there. */}
+      {offerGlass && (
+        <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm md:hidden">
+          <span className="text-text">You are on the classic dashboard.</span>
+          <DashboardStyleButton style="glass" className="shrink-0 font-semibold text-primary underline">
+            Use the new dashboard
+          </DashboardStyleButton>
+        </div>
+      )}
+      <VerifiedFlagProvider enabled={verified}>{children}</VerifiedFlagProvider></DashboardCanvas>
 
       {/* Presence heartbeat */}
       <PresenceHeartbeat />

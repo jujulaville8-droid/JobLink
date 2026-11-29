@@ -46,6 +46,21 @@ type Nested<T> = T | T[] | null | undefined
 const one = <T,>(value: Nested<T>): T | null => (Array.isArray(value) ? value[0] ?? null : value ?? null)
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
+type ViewCount = { job_id: string; day: string; views: number }
+
+/** Every row of employer_job_view_counts, 1,000 at a time; an error on any page fails the whole read. */
+export async function readViewCounts(service: SupabaseClient, companyId: string, start: string, end: string): Promise<{ data: ViewCount[] | null; error: unknown }> {
+  const rows: ViewCount[] = []
+  for (let from = 0; from < 20_000; from += 1000) {
+    const { data, error } = await service.rpc('employer_job_view_counts', { p_company_id: companyId, p_start: start, p_end: end })
+      .order('day').order('job_id').range(from, from + 999)
+    if (error || !data) return { data: null, error: error ?? 'no data' }
+    rows.push(...(data as ViewCount[]))
+    if (data.length < 1000) break
+  }
+  return { data: rows, error: null }
+}
+
 /** "Kerisha J." from a profile, never more than a first name and an initial. */
 export function applicantName(profile: { first_name?: string | null; last_name?: string | null } | null): string {
   const first = profile?.first_name?.trim()
@@ -92,8 +107,9 @@ export async function loadEmployerGlass(
       ? db.from('applications').select('id, status, applied_at, job_id, seeker_profiles:seeker_id(first_name, last_name)')
         .in('job_id', jobIds).order('applied_at', { ascending: false }).limit(40)
       : none,
+    // One row per job per day, so a company with 34+ live jobs passes Supabase's 1,000-row cap.
     viewsFrom && viewsFrom < window.end
-      ? service.rpc('employer_job_view_counts', { p_company_id: company.id, p_start: viewsFrom, p_end: window.end })
+      ? readViewCounts(service, company.id, viewsFrom, window.end)
       : { data: null, error: 'not recorded' },
     db.rpc('get_total_unread_count', { p_user_id: userId }),
     loadHiringQueue(db, company.id, userId).catch(() => []),

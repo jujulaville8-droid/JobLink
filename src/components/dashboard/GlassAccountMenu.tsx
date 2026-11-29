@@ -12,7 +12,11 @@ const ROLE_LABEL: Record<string, string> = { employer: 'Employer', seeker: 'Job 
  * site header's avatar menu (switch between job seeker, employer and admin,
  * profile, settings, sign out), plus the way back to the main site.
  */
-export default function GlassAccountMenu({ jobsHref = "/jobs" }: { jobsHref?: string }) {
+/**
+ * `role` and `isAdmin` come from the server session, so the menu is right on
+ * first paint instead of showing "Job seeker" until the browser session loads.
+ */
+export default function GlassAccountMenu({ jobsHref = "/jobs", role: serverRole, isAdmin = false }: { jobsHref?: string; role?: string; isAdmin?: boolean }) {
   const { user, userRole, isAdminUser, avatarUrl, logout, setUserRole } = useAuth()
   const router = useRouter()
   const [open, setOpen] = useState(false)
@@ -30,7 +34,7 @@ export default function GlassAccountMenu({ jobsHref = "/jobs" }: { jobsHref?: st
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', escape) }
   }, [open])
 
-  const role = userRole ?? 'seeker'
+  const role = userRole ?? serverRole ?? 'seeker'
   const initial = user?.email?.charAt(0).toUpperCase() ?? 'U'
   const name = user?.email?.split('@')[0] ?? 'Account'
 
@@ -56,7 +60,7 @@ export default function GlassAccountMenu({ jobsHref = "/jobs" }: { jobsHref?: st
   }
 
   const go = (href: string) => { setOpen(false); router.push(href) }
-  const switches = (['seeker', 'employer', ...(isAdminUser ? ['admin'] : [])] as string[]).filter((target) => target !== role)
+  const switches = (['seeker', 'employer', ...(isAdminUser || isAdmin ? ['admin'] : [])] as string[]).filter((target) => target !== role)
 
   return (
     <div className="gw-account-menu" ref={box}>
