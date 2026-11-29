@@ -1,4 +1,5 @@
 import { listingEmployerName } from "@/lib/confidential-employer";
+import { glassDashboardActive } from "@/lib/glass-dashboard/mode";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -30,25 +31,28 @@ export default async function ApplicationsPage() {
   }
 
   // Check seeker profile exists
-  const { data: profile } = await supabase
+  const { data: profile, error: profileError } = await supabase
     .from("seeker_profiles")
     .select("id")
     .eq("user_id", user.id)
-    .single();
+    .maybeSingle();
 
+  if (profileError) throw new Error("Unable to load seeker profile");
   if (!profile) {
     redirect("/profile");
   }
 
   // Fetch applications with job and company info
-  const { data: applications } = await supabase
+  const { data: applications, error } = await supabase
     .from("applications")
     .select(
-      "id, status, applied_at, cover_letter_text, job_listings(id, title, location, job_type, is_confidential, companies(company_name, logo_url))"
+      "id, status, applied_at, job_listings(id, title, location, job_type, is_confidential, companies(company_name, logo_url))"
     )
     .eq("seeker_id", profile.id)
     .order("applied_at", { ascending: false });
 
+  if (error) throw new Error("Unable to load applications");
+  const browseHref = await glassDashboardActive("seeker", false) ? "/browse-jobs" : "/jobs";
   const apps = (applications as Record<string, unknown>[] | null) ?? [];
 
   return (
@@ -91,16 +95,21 @@ export default async function ApplicationsPage() {
               const job = app.job_listings as Record<string, unknown> | null;
               const company = job?.companies as Record<string, unknown> | null;
               const status = app.status as ApplicationStatus;
+              const jobHref = job?.id
+                ? (browseHref === "/browse-jobs" ? `${browseHref}?job=${job.id}` : `/jobs/${job.id}`)
+                : browseHref;
 
               return (
                 <div
                   key={app.id as string}
-                  className="rounded-card border border-border bg-white p-4 sm:p-5 shadow-sm hover:shadow-md transition-shadow"
+                  id={`application-${app.id}`}
+                  tabIndex={-1}
+                  className="scroll-mt-24 rounded-card border border-border bg-white p-4 sm:p-5 shadow-sm hover:shadow-md transition-shadow"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <Link
-                        href={`/jobs/${job?.id ?? ""}`}
+                        href={jobHref}
                         className="text-base font-semibold text-text hover:text-primary transition-colors duration-200"
                       >
                         {(job?.title as string) ?? "Untitled Position"}
@@ -147,7 +156,7 @@ export default async function ApplicationsPage() {
                         label="Message Employer"
                       />
                       <Link
-                        href={`/jobs/${job?.id ?? ""}`}
+                        href={jobHref}
                         className="inline-flex items-center gap-1.5 rounded-lg bg-primary/5 px-3 py-1.5 text-xs font-semibold text-primary transition-all duration-200 hover:bg-primary hover:text-white hover:shadow-md hover:shadow-primary/20 hover:-translate-y-0.5 active:translate-y-0"
                       >
                         <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -189,7 +198,7 @@ export default async function ApplicationsPage() {
             next opportunity.
           </p>
           <Link
-            href="/jobs"
+            href={browseHref}
             className="mt-6 inline-flex items-center rounded-[10px] bg-primary-light px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary transition-all duration-200 hover:-translate-y-px hover:shadow-md hover:shadow-primary/20"
           >
             Browse Jobs

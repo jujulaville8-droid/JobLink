@@ -1,29 +1,41 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 export default function UnsaveButton({ savedJobId }: { savedJobId: string }) {
   const router = useRouter();
   const [removing, setRemoving] = useState(false);
+  const [refreshing, startTransition] = useTransition();
+  const [failed, setFailed] = useState(false);
+  const pending = removing || refreshing;
 
   const handleUnsave = async () => {
+    if (pending) return;
     setRemoving(true);
-    const supabase = createClient();
-    await supabase.from("saved_jobs").delete().eq("id", savedJobId);
-    router.refresh();
+    setFailed(false);
+    try {
+      const { error } = await createClient().from("saved_jobs").delete().eq("id", savedJobId);
+      if (error) throw error;
+      startTransition(() => router.refresh());
+    } catch {
+      setFailed(true);
+    } finally {
+      setRemoving(false);
+    }
   };
 
   return (
+    <div className="text-right">
     <button
       type="button"
       onClick={handleUnsave}
-      disabled={removing}
+      disabled={pending}
       className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-white px-3 py-1.5 text-xs font-medium text-text-light transition-all duration-200 hover:border-red-300 hover:bg-red-50 hover:text-red-600 hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0 disabled:opacity-40 disabled:hover:translate-y-0 disabled:hover:shadow-none"
       title="Remove from saved"
     >
-      {removing ? (
+      {pending ? (
         <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-border border-t-red-500" />
       ) : (
         <svg
@@ -40,7 +52,9 @@ export default function UnsaveButton({ savedJobId }: { savedJobId: string }) {
           <line x1="9" y1="9" x2="15" y2="15" />
         </svg>
       )}
-      {removing ? "Removing..." : "Unsave"}
+      {pending ? "Removing..." : "Unsave"}
     </button>
+    {failed && <p role="alert" className="mt-1 rounded bg-white px-1 text-xs text-red-700">Removal failed. Try again.</p>}
+    </div>
   );
 }

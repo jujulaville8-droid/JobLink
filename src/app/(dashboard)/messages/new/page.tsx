@@ -22,17 +22,20 @@ export default function NewConversationPage() {
   const [context, setContext] = useState<ApplicationContext | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [sendError, setSendError] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
   const [composeValue, setComposeValue] = useState("");
 
   useEffect(() => {
     if (authLoading || !user || !applicationId) return;
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
 
     async function init() {
       // Check if a conversation already exists — if so, redirect into it
       try {
         const lookupRes = await fetch(
-          `/api/messages/conversations/by-application?application_id=${applicationId}`
+          `/api/messages/conversations/by-application?application_id=${encodeURIComponent(applicationId!)}`, { signal }
         );
         if (lookupRes.ok) {
           const { conversation_id } = await lookupRes.json();
@@ -45,32 +48,42 @@ export default function NewConversationPage() {
 
       // Fetch application context for the header
       try {
-        const res = await fetch(`/api/applications/${applicationId}/context`);
+        const res = await fetch(`/api/applications/${applicationId}/context`, { signal });
+        if (controller.signal.aborted) return;
         if (res.ok) {
           setContext(await res.json());
         } else if (res.status === 404) {
           setError("Application not found.");
         } else if (res.status === 403) {
           setError("You don't have access to this application.");
+        } else {
+          throw new Error("Unable to load application");
         }
-      } catch { /* ignore */ }
+      } catch {
+        if (!controller.signal.aborted) setError("Could not load this conversation. Check your connection and try again.");
+      }
 
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
 
-    init();
+    void init();
+    return () => controller.abort();
   }, [user, authLoading, applicationId, router]);
 
   async function handleSend(body: string) {
-    const res = await fetch("/api/messages/conversations", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ application_id: applicationId, body }),
-    });
-
-    if (res.ok) {
+    try {
+      const res = await fetch("/api/messages/conversations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ application_id: applicationId, body }),
+      });
+      if (!res.ok) throw new Error("Unable to send");
       const { conversation_id } = await res.json();
+      setSendError(false);
       router.replace(`/messages/${conversation_id}`);
+    } catch (error) {
+      setSendError(true);
+      throw error;
     }
   }
 
@@ -96,9 +109,11 @@ export default function NewConversationPage() {
     );
   }
 
+  if (!authLoading && !user) return <Link className="btn-primary" href="/login?returnTo=/messages">Sign in to send a message</Link>;
+
   if (loading || authLoading) {
     return (
-      <div className="flex flex-col h-[calc(100vh-10rem)] border border-border rounded-lg bg-white overflow-hidden">
+      <div className="dashboard-conversation flex flex-col h-[calc(100dvh-10rem)] border border-border rounded-lg bg-white overflow-hidden">
         <div className="px-5 py-4 border-b border-border">
           <div className="h-4 w-40 skeleton rounded" />
           <div className="h-3 w-60 skeleton rounded mt-2" />
@@ -126,7 +141,7 @@ export default function NewConversationPage() {
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-10rem)] border border-border rounded-lg bg-white overflow-hidden">
+    <div className="dashboard-conversation flex flex-col h-[calc(100dvh-10rem)] border border-border rounded-lg bg-white overflow-hidden">
       {/* Header */}
       <div className="flex items-center gap-3 px-5 py-3 border-b border-border bg-white">
         <Link
@@ -171,7 +186,8 @@ export default function NewConversationPage() {
             onClose={() => setShowTemplates(false)}
           />
         )}
-        <ComposeBox
+        {sendError && <p className="px-4 py-2 text-sm text-red-700" role="alert">Message could not be sent. Your draft is still here.</p>}
+      <ComposeBox
           onSend={handleSend}
           onTemplateToggle={() => setShowTemplates(!showTemplates)}
           externalValue={composeValue}

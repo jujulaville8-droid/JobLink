@@ -4,6 +4,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 const api = vi.hoisted(() => ({
   getUser: vi.fn(), from: vi.fn(), select: vi.fn(), eq: vi.fn(), maybeSingle: vi.fn(),
 }));
+vi.mock('@/lib/dashboard-session', () => ({ getDashboardSession: async () => null }));
 vi.mock('@/lib/supabase/server', () => ({
   createClient: async () => ({ auth: { getUser: api.getUser }, from: api.from }),
 }));

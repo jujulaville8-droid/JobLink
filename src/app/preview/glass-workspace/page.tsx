@@ -90,12 +90,13 @@ export default async function DashboardPreviewPage({ searchParams }: { searchPar
   const options = { isAdmin: true, billing: true, verified: false, glassAdmin: true }
   if (role === 'seeker') {
     const nav = dashboardNav({ ...options, isAdmin: false, role: 'seeker' })
+    const seekerLinks = nav.main.map(link => link.href === '/jobs' ? { ...link, href: '/browse-jobs' } : link)
     const tabs = [
-      { href: '/dashboard', label: 'Home', icon: 'home' }, { href: '/jobs', label: 'Jobs', icon: 'search' },
+      { href: '/dashboard', label: 'Home', icon: 'home' }, { href: '/browse-jobs', label: 'Jobs', icon: 'search' },
       { href: '/applications', label: 'Applied', icon: 'briefcase' }, { href: '/messages', label: 'Messages', icon: 'message-circle' },
       { href: '/profile', label: 'Profile', icon: 'user' },
     ]
-    return <>{hideSite}<GlassShell workspace="Job seeker" sections={[{ title: 'Job search', links: nav.main }]} tabs={tabs}>
+    return <>{hideSite}<GlassShell workspace="Job seeker" action={{ href: "/browse-jobs", label: "Browse Jobs", icon: "search" }} sections={[{ title: 'Job search', links: seekerLinks }]} tabs={tabs}>
       <SeekerHome data={{
         firstName: 'Kerisha', completion: 71, missing: ['Skills', 'Phone number'],
         nextStep: { title: 'Finish your profile: 2 things left', detail: 'Add skills, phone number. Employers look at your profile first.', href: '#', action: 'Finish my profile' },

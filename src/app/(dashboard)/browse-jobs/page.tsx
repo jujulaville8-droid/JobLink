@@ -1,17 +1,28 @@
+import JobsBrowser from "@/components/JobsBrowser";
+import { getDashboardSession } from "@/lib/dashboard-session";
+import { glassDashboardActive } from "@/lib/glass-dashboard/mode";
+import type { JobSearchParams } from "@/lib/job-results";
+import type { Metadata } from "next";
 import JobResults from "@/components/JobResults";
 import JobFilters from "@/components/JobFilters";
 import { getSeekerFirstName } from "@/lib/seeker-first-name";
 import { Suspense } from "react";
 
+export const metadata: Metadata = {
+  title: "Browse Jobs",
+  robots: { index: false, follow: true },
+  alternates: { canonical: "/jobs" },
+};
+
 interface PageProps {
-  searchParams: Promise<{
-    q?: string;
-    category?: string;
-    job_type?: string | string[];
-  }>;
+  searchParams: Promise<JobSearchParams>;
 }
 
 export default async function DashboardBrowseJobsPage({ searchParams }: PageProps) {
+  const session = await getDashboardSession();
+  if (session?.role === "seeker" && await glassDashboardActive(session.role, session.isAdmin)) {
+    return JobsBrowser({ searchParams, inDashboard: true });
+  }
   const params = await searchParams;
   const firstName = await getSeekerFirstName();
   const heading = firstName ? `Welcome, ${firstName}` : "Browse Jobs";

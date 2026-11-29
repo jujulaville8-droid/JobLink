@@ -2,10 +2,11 @@
 export function ClassicDashboardLoading() {
   return (
     <div
-      aria-hidden="true"
+      role="status"
       className="dashboard-loading min-h-[60vh] space-y-6"
     >
-      <div className="space-y-3">
+      <span className="sr-only">Loading dashboard page</span>
+      <div aria-hidden="true" className="space-y-3">
         <div className="skeleton h-8 w-52" />
         <div className="skeleton h-4 w-full max-w-md" />
       </div>

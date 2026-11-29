@@ -1,6 +1,6 @@
 const INTERNAL_ORIGIN = "https://joblink.invalid";
 const UNSAFE_CHARACTERS = /[\\\u0000-\u001f\u007f]/;
-const APPLICATION_PATH = /^\/jobs\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/apply$/i;
+const APPLICATION_PATH = /^\/(?:jobs|browse-jobs)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/apply$/i;
 
 /** Accept only an internal absolute path, never an external or ambiguous URL. */
 export function getSafeReturnTo(value: string | null | undefined): string | null {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback, useRef } from "react";
+import { use, useEffect, useState, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/components/AuthProvider";
@@ -27,20 +27,27 @@ const STATUS_LABELS: Record<ApplicationStatus, string> = {
 };
 
 export default function ConversationPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const { user } = useAuth();
+  return <ConversationThread key={`${user?.id ?? "waiting"}:${id}`} conversationId={id} />;
+}
+
+function ConversationThread({ conversationId }: { conversationId: string }) {
   const { user, isLoading: authLoading } = useAuth();
   const router = useRouter();
 
-  // Lock body scroll so the page never jumps — only the chat thread scrolls
+  const threadFrame = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    if (!threadFrame.current || threadFrame.current.closest(".gw-shell")) return;
+    const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = "";
-    };
+    return () => { document.body.style.overflow = previous; };
   }, []);
-  const [conversationId, setConversationId] = useState<string>("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [meta, setMeta] = useState<ConversationMeta | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
@@ -49,39 +56,18 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
   const [modalStatus, setModalStatus] = useState<string | null>(null);
   const optimisticIdRef = useRef(0);
 
-  // Resolve params
-  useEffect(() => {
-    params.then((p) => setConversationId(p.id));
-  }, [params]);
-
-  // Fetch conversation metadata via dedicated endpoint
-  const fetchMeta = useCallback(async () => {
-    if (!conversationId) return;
-    try {
-      const res = await fetch(`/api/messages/conversations/${conversationId}/meta`);
-      if (res.status === 404 || res.status === 403) {
-        router.push("/messages");
-        return;
-      }
-      if (res.ok) {
-        const data = await res.json();
-        setMeta(data);
-      }
-    } catch { /* ignore */ }
-  }, [conversationId, router]);
-
-  // Fetch messages (initial load — latest page)
-  const fetchMessages = useCallback(async () => {
-    if (!conversationId) return;
-    try {
-      const res = await fetch(`/api/messages/conversations/${conversationId}/messages`);
-      if (res.status === 403) { router.push("/messages"); return; }
-      if (res.ok) {
-        const data = await res.json();
-        setMessages(data.messages);
-        setHasMore(data.has_more);
-      }
-    } catch { /* ignore */ }
+  const fetchMessages = useCallback(async (signal?: AbortSignal) => {
+    const res = await fetch(`/api/messages/conversations/${conversationId}/messages`, { signal });
+    if (res.status === 403 || res.status === 404) {
+      router.replace("/messages");
+      return false;
+    }
+    if (!res.ok) throw new Error("Unable to load messages");
+    const data = await res.json();
+    if (signal?.aborted) return false;
+    setMessages(data.messages);
+    setHasMore(data.has_more);
+    return true;
   }, [conversationId, router]);
 
   // Load older messages (scroll-to-load)
@@ -104,23 +90,42 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
     finally { setLoadingMore(false); }
   }
 
-  // Initial load
+  // Require both responses before opening the thread or marking it read.
   useEffect(() => {
-    if (authLoading || !user || !conversationId) return;
-
+    if (authLoading || !user) return;
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
     async function init() {
-      await Promise.all([fetchMessages(), fetchMeta()]);
-      // Mark as read
-      fetch(`/api/messages/conversations/${conversationId}/read`, { method: "POST" });
-      setLoading(false);
+      try {
+        const [loaded, response] = await Promise.all([
+          fetchMessages(signal),
+          fetch(`/api/messages/conversations/${conversationId}/meta`, { signal }),
+        ]);
+        if (response.status === 404 || response.status === 403) {
+          router.replace("/messages");
+          return;
+        }
+        if (!response.ok) throw new Error("Unable to load conversation");
+        if (!loaded) return;
+        const nextMeta = await response.json();
+        if (controller.signal.aborted) return;
+        setMeta(nextMeta);
+        setLoading(false);
+        void fetch(`/api/messages/conversations/${conversationId}/read`, { method: "POST", signal }).catch(() => {});
+      } catch {
+        if (!controller.signal.aborted) {
+          setLoadError(true);
+          setLoading(false);
+        }
+      }
     }
-
-    init();
-  }, [user, authLoading, conversationId, fetchMessages, fetchMeta]);
+    void init();
+    return () => controller.abort();
+  }, [user, authLoading, conversationId, fetchMessages, loadAttempt, router]);
 
   // Realtime subscription for new messages
   useEffect(() => {
-    if (!conversationId) return;
+    if (!conversationId || !user?.id) return;
 
     const supabase = createClient();
     const channel = supabase
@@ -145,7 +150,7 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
           });
           // Mark as read since we're viewing
           if (newMsg.sender_id !== user?.id) {
-            fetch(`/api/messages/conversations/${conversationId}/read`, { method: "POST" });
+            void fetch(`/api/messages/conversations/${conversationId}/read`, { method: "POST" }).catch(() => {});
             // Employer replied — open the dialogue so compose box appears
             setMeta((prev) => prev ? { ...prev, dialogue_open: true } : prev);
           }
@@ -219,9 +224,20 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
     }
   }
 
+  if (!authLoading && !user) {
+    return <Link className="btn-primary" href="/login?returnTo=/messages">Sign in to view your messages</Link>;
+  }
+
+  if (loadError) {
+    return <div className="rounded-2xl border border-border bg-white p-6 text-center" role="alert">
+      <p>This conversation could not load. Check your connection and try again.</p>
+      <button type="button" className="btn-primary mt-4" onClick={() => { setLoading(true); setLoadError(false); setLoadAttempt(attempt => attempt + 1); }}>Try again</button>
+    </div>;
+  }
+
   if (loading || authLoading) {
     return (
-      <div className="flex flex-col h-[calc(100dvh-4rem-4rem)] md:h-[calc(100dvh-4rem)] -my-6 -mx-4 sm:-mx-6 lg:-mx-8 overflow-hidden">
+      <div ref={threadFrame} className="dashboard-conversation flex flex-col h-[calc(100dvh-4rem-4rem)] md:h-[calc(100dvh-4rem)] -my-6 -mx-4 sm:-mx-6 lg:-mx-8 overflow-hidden">
         <div className="border border-border rounded-lg bg-white flex flex-col h-full mx-2 sm:mx-4 my-2 overflow-hidden">
           <div className="px-5 py-4 border-b border-border">
             <div className="h-5 w-40 skeleton rounded" />
@@ -243,17 +259,18 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
   function handleStatusChanged(newStatus: string) {
     setMeta((prev) => prev ? { ...prev, application_status: newStatus as ApplicationStatus } : prev);
     // Refresh messages to pick up system message
-    fetchMessages();
+    void fetchMessages().catch(() => setSendError("Could not refresh messages. Reopen this conversation to try again."));
   }
 
   return (
-    <div className="flex flex-col h-[calc(100dvh-4rem-4rem)] md:h-[calc(100dvh-4rem)] -my-6 -mx-4 sm:-mx-6 lg:-mx-8 overflow-hidden">
+    <div ref={threadFrame} className="dashboard-conversation flex flex-col h-[calc(100dvh-4rem-4rem)] md:h-[calc(100dvh-4rem)] -my-6 -mx-4 sm:-mx-6 lg:-mx-8 overflow-hidden">
       {/* Desktop container card */}
       <div className="flex flex-col h-full mx-0 sm:mx-3 my-0 sm:my-2 border-0 sm:border border-border sm:rounded-lg bg-white overflow-hidden">
         {/* Header */}
         <div className="shrink-0 flex items-center gap-3 px-5 py-3 border-b border-border bg-white relative z-10">
           <Link
             href="/messages"
+            aria-label="Back to messages"
             className="shrink-0 flex items-center justify-center h-8 w-8 rounded-md border border-border text-text-light hover:border-primary/30 hover:text-primary transition-colors sm:hidden"
           >
             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
@@ -262,6 +279,7 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
           {/* Back button — desktop */}
           <Link
             href="/messages"
+            aria-label="Back to messages"
             className="hidden sm:flex shrink-0 items-center justify-center h-8 w-8 rounded-md text-text-light hover:text-primary hover:bg-primary/5 transition-colors"
           >
             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
@@ -297,6 +315,9 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
           {/* Actions menu toggle */}
           <div className="relative">
             <button
+              type="button"
+              aria-label="Conversation actions"
+              aria-expanded={showActions}
               onClick={() => setShowActions(!showActions)}
               className="flex items-center justify-center h-8 w-8 rounded-md text-text-light hover:text-primary hover:bg-primary/5 transition-colors"
             >

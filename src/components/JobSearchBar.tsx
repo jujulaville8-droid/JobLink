@@ -1,15 +1,16 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useId, useState } from "react";
+import { useId, useState, useTransition } from "react";
 
-export default function JobSearchBar(props: { defaultValue?: string; defaultLocation?: string }) {
+export default function JobSearchBar(props: { defaultValue?: string; defaultLocation?: string; basePath?: "/jobs" | "/browse-jobs" }) {
   const params = useSearchParams();
   return <SearchFields key={JSON.stringify([params.get("q") ?? props.defaultValue, params.get("location") ?? props.defaultLocation])} {...props} />;
 }
 
-function SearchFields({ defaultValue, defaultLocation }: { defaultValue?: string; defaultLocation?: string }) {
+function SearchFields({ defaultValue, defaultLocation, basePath = "/jobs" }: { defaultValue?: string; defaultLocation?: string; basePath?: "/jobs" | "/browse-jobs" }) {
   const router = useRouter();
+  const [pending, startTransition] = useTransition();
   const searchParams = useSearchParams();
   const [query, setQuery] = useState(searchParams.get("q") ?? defaultValue ?? "");
   const [location, setLocation] = useState(searchParams.get("location") ?? defaultLocation ?? "");
@@ -28,7 +29,7 @@ function SearchFields({ defaultValue, defaultLocation }: { defaultValue?: string
     const normalizedLocation = location.trim().replace(/\s+/g, " ");
     if (normalizedLocation) params.set("location", normalizedLocation);
     else params.delete("location");
-    router.push(`/jobs?${params.toString()}`);
+    startTransition(() => router.push(`${basePath}${params.size ? `?${params.toString()}` : ""}`));
   }
 
   function handleClear() {
@@ -37,7 +38,7 @@ function SearchFields({ defaultValue, defaultLocation }: { defaultValue?: string
     params.delete("page");
     params.delete("job");
     params.delete("q");
-    router.push(`/jobs?${params.toString()}`);
+    startTransition(() => router.push(`${basePath}${params.size ? `?${params.toString()}` : ""}`));
   }
 
   function handleClearLocation() {
@@ -46,7 +47,7 @@ function SearchFields({ defaultValue, defaultLocation }: { defaultValue?: string
     params.delete("page");
     params.delete("job");
     params.delete("location");
-    router.push(`/jobs?${params.toString()}`);
+    startTransition(() => router.push(`${basePath}${params.size ? `?${params.toString()}` : ""}`));
   }
 
   const clearButton = "flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-text-muted hover:text-text hover:bg-gray-100 transition-colors";
@@ -100,13 +101,15 @@ function SearchFields({ defaultValue, defaultLocation }: { defaultValue?: string
       </div>
       <button
         type="submit"
+        aria-busy={pending || undefined}
+        disabled={pending}
         className="inline-flex min-h-13 items-center justify-center gap-2 rounded-xl bg-primary px-8 text-base font-semibold text-white hover:bg-primary-dark transition-colors"
       >
         <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <circle cx="11" cy="11" r="8" />
           <line x1="21" y1="21" x2="16.65" y2="16.65" />
         </svg>
-        Search
+        {pending ? "Searching…" : "Search"}
       </button>
       <p id={`${locationId}-hint`} className="text-xs text-text-light lg:max-w-[13rem] lg:border-l lg:border-border lg:pl-5">
         Searches the location recorded on each job.

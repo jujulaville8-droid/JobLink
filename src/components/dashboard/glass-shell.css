@@ -1,0 +1,224 @@
+.gw-shell {
+  --gw-shadow: #0a2e2f40;
+  position: relative;
+  min-height: 100svh;
+  padding: 20px 24px 32px;
+  max-width: 1528px;
+  margin: 0 auto;
+}
+.gw-shell-wash {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse 60% 55% at 12% 8%, #bfe3e0 0%, transparent 60%),
+    radial-gradient(ellipse 55% 50% at 92% 18%, #f6d7b0 0%, transparent 62%),
+    radial-gradient(ellipse 70% 60% at 70% 100%, #cfe9e4 0%, transparent 60%),
+    #f5f0ea;
+  pointer-events: none;
+}
+.gw-root.gw-chrome {
+  min-height: 0;
+  padding: 0;
+  background: none;
+  overflow: visible;
+  isolation: auto;
+}
+.gw-root.gw-chrome-top {
+  position: sticky;
+  top: 12px;
+  z-index: 40;
+}
+.gw-chrome-top .gw-topbar {
+  margin-bottom: 18px;
+}
+.gw-shell-stage {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+.gw-root.gw-chrome-side {
+  position: sticky;
+  top: 92px;
+  flex: none;
+}
+.gw-chrome-side .gw-sidebar {
+  position: static;
+  max-height: calc(100svh - 112px);
+}
+.gw-shell-main {
+  flex: 1;
+  min-width: 0;
+  border-radius: 27px;
+  /* No backdrop-filter here: it would trap the pages' own fixed dialogs inside the panel. */
+  background: color-mix(in srgb, #ffffff 72%, transparent);
+  box-shadow: inset 0 1px 0 #ffffffcc, inset 0 0 0 1px #ffffff80, 0 20px 52px -25px var(--gw-shadow);
+  padding: 28px 30px 36px;
+}
+.gw-shell-page {
+  min-height: 60vh;
+}
+.gw-side-first {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.gw-side-badge-slot {
+  margin-left: auto;
+}
+.gw-drawer-close {
+  align-self: flex-end;
+  margin-bottom: 4px;
+}
+::view-transition-old(.gw-page) {
+  animation: 120ms ease-out both gw-page-out;
+}
+::view-transition-new(.gw-page) {
+  animation: 180ms cubic-bezier(.22, 1, .36, 1) both gw-page-in;
+}
+@keyframes gw-page-out {
+  to { opacity: 0; }
+}
+@keyframes gw-page-in {
+  from { opacity: 0; transform: translateY(6px); }
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(.gw-page),
+  ::view-transition-new(.gw-page) {
+    animation: none;
+  }
+}
+.gw-root.gw-chrome-tabs {
+  display: none;
+}
+.gw-tabbar {
+  display: flex;
+  justify-content: space-around;
+  gap: 2px;
+  padding: 6px;
+  border-radius: 22px;
+}
+.gw-tab {
+  flex: 1;
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 7px 2px;
+  border-radius: 16px;
+  font-size: 11px !important;
+  font-weight: 500;
+  text-decoration: none;
+  color: var(--gw-muted) !important;
+  min-width: 0;
+}
+.gw-tab span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.gw-tab[aria-current] {
+  color: var(--gw-accent) !important;
+  background: var(--gw-rail-active);
+  font-weight: 600;
+}
+@media (max-width: 1050px) {
+  .gw-root.gw-chrome-tabs {
+    display: block;
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    z-index: 45;
+  }
+  .gw-shell {
+    padding: 12px 12px calc(90px + env(safe-area-inset-bottom));
+  }
+  .gw-root.gw-chrome-side {
+    display: none;
+  }
+  .gw-shell-main {
+    padding: 22px 16px 28px;
+    border-radius: 22px;
+  }
+}
+
+.gw-menu-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.gw-menu-dialog::backdrop {
+  background: #0a2e2f66;
+}
+.gw-menu-dialog .gw-drawer {
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+.gw-chrome :is(.gw-side-link, .gw-tab, .gw-brand)[aria-busy="true"] {
+  color: var(--gw-accent);
+  background: var(--gw-rail-active);
+}
+.gw-tab {
+  min-height: 44px;
+}
+.gw-shell .dashboard-conversation {
+  margin: 0;
+  height: max(340px, calc(100dvh - 154px));
+}
+@media (max-width: 1050px) {
+  .gw-shell .dashboard-conversation {
+    height: max(285px, calc(100dvh - 204px - env(safe-area-inset-bottom)));
+  }
+}
+
+.gw-root .gw-primary-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--gw-rail-active);
+  color: var(--gw-accent);
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.gw-root .gw-primary-nav:is(:hover, [aria-busy="true"], [aria-current]) {
+  background: var(--gw-accent);
+  color: white;
+}
+@media (max-width: 540px) {
+  .gw-chrome-top .gw-topbar,
+  .gw-chrome-top .gw-toolbar {
+    gap: 6px;
+  }
+  .gw-chrome-top .gw-primary-nav {
+    font-size: 12px;
+    gap: 4px;
+    padding-inline: 8px;
+  }
+  .gw-chrome-top .gw-brand-icon {
+    display: none;
+  }
+  .gw-chrome-top .gw-account-trigger {
+    min-height: 44px;
+    padding: 4px;
+  }
+  .gw-chrome-top .gw-account-trigger > svg,
+  .gw-chrome-top .gw-account-text {
+    display: none;
+  }
+}

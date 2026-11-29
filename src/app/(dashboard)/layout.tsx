@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { getDashboardSession } from "@/lib/dashboard-session";
 import SidebarNav from "@/components/SidebarNav";
 import DashboardCanvas from "@/components/DashboardCanvas";
 import PresenceHeartbeat from "@/components/messaging/PresenceHeartbeat";
@@ -32,7 +32,7 @@ function shellTabs(role: string) {
   ];
   return [
     { href: "/dashboard", label: "Home", icon: "home" },
-    { href: "/jobs", label: "Jobs", icon: "search" },
+    { href: "/browse-jobs", label: "Jobs", icon: "search" },
     { href: "/applications", label: "Applied", icon: "briefcase" },
     { href: "/messages", label: "Messages", icon: "message-circle" },
     { href: "/profile", label: "Profile", icon: "user" },
@@ -44,37 +44,21 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login");
-  }
-
-  // Block unverified email accounts — check both auth-level and DB-level
-  if (!user.email_confirmed_at) {
-    redirect("/verify-email");
-  }
-
-  // Get user role and verification status from users table
-  const { data: userData } = await supabase
-    .from("users")
-    .select("role, email_verified, is_admin")
-    .eq("id", user.id)
-    .single();
-
-  if (!userData || userData.email_verified !== true) {
-    redirect("/verify-email");
-  }
-
-  const role = (userData?.role as string) ?? (user.user_metadata?.role as string) ?? "seeker";
+  const session = await getDashboardSession();
+  if (!session) redirect("/login");
+  if (!session.verified) redirect("/verify-email");
+  const { role, isAdmin } = session;
+  const useGlass = await glassDashboardActive(role, isAdmin);
+  const seekerGlass = useGlass && role === "seeker";
+  const browseJobs = { href: "/browse-jobs", label: "Browse Jobs", icon: "search" };
+  const browseCandidates = { href: "/browse-candidates", label: "Browse Candidates", icon: "users" };
+  const action = seekerGlass ? browseJobs : role === "employer" ? browseCandidates : undefined;
+  const workspace = role === "admin" ? "Admin" : role === "employer" ? "Employer dashboard" : "Job seeker";
 
   // The links live in lib/dashboard-nav, shared with the glass dashboard's own sidebar.
   const nav = dashboardNav({
     role,
-    isAdmin: userData.is_admin === true,
+    isAdmin,
     billing: employerBillingEnabled(),
     verified: verificationEnabled(),
     glassAdmin: glassDashboardFor(true),
@@ -87,13 +71,15 @@ export default async function DashboardLayout({
     if (link.href === "/admin/approvals") return { ...link, badge: <PendingApprovalsBadge /> };
     return link;
   };
-  const navLinks = nav.main.map(decorateLink);
-  const applicationLinks = userData.is_admin === true ? (nav.admin ?? nav.main).map(decorateLink) : undefined;
+  const mainLinks = useGlass && role === "employer"
+    ? [...nav.main.slice(0, 1), browseCandidates, ...nav.main.slice(1)]
+    : nav.main;
+  const navLinks = mainLinks.map(link => decorateLink(
+    seekerGlass && link.href === "/jobs" ? browseJobs : link,
+  ));
+  const applicationLinks = isAdmin ? (nav.admin ?? nav.main).map(decorateLink) : undefined;
 
-  // Employers and admins get the glass frame around every dashboard page (GLASS_DASHBOARD),
-  // unless they chose the classic view in this browser.
-  const isAdmin = userData.is_admin === true;
-  if (await glassDashboardActive(role, isAdmin)) {
+  if (useGlass) {
     const sections = [
       { title: role === "admin" ? "Admin" : role === "employer" ? "Employer" : "Job search", links: navLinks },
       ...(nav.admin ? [{ title: "Admin tools", links: nav.admin.filter((link) => link.href !== "/dashboard").map(decorateLink) }] : []),
@@ -102,7 +88,7 @@ export default async function DashboardLayout({
       <>
         {/* The site header, footer and mobile tab bar give way to the dashboard's own top bar and sidebar. */}
         <style>{"[data-site-chrome]{display:none!important}#main-content{padding-bottom:0!important}"}</style>
-        <GlassShell sections={sections} tabs={shellTabs(role)} workspace={role === "admin" ? "Admin" : role === "employer" ? "Employer dashboard" : "Job seeker"}>
+        <GlassShell sections={sections} tabs={shellTabs(role)} action={action} workspace={workspace}>
           <VerifiedFlagProvider enabled={verified}>{children}</VerifiedFlagProvider>
         </GlassShell>
         <PresenceHeartbeat />

@@ -10,7 +10,7 @@ import ResumePreview from './ResumePreview';
 import ResumeWritingOffer from './ResumeWritingOffer';
 import styles from './studio.module.css';
 
-export default function ResumeStudio({ applicationReturnTo }: { applicationReturnTo?: string | null }) {
+export default function ResumeStudio({ applicationReturnTo, brandHref = "/dashboard" }: { applicationReturnTo?: string | null; brandHref?: string }) {
   const returnTo = getApplicationReturnTo(applicationReturnTo);
   const profileHref = returnTo ? `/profile?returnTo=${encodeURIComponent(returnTo)}` : '/profile';
   const editor = useResumeEditor();
@@ -55,7 +55,7 @@ export default function ResumeStudio({ applicationReturnTo }: { applicationRetur
   const wordCount = String(form.summary ?? form.description ?? '').trim().split(/\s+/).filter(Boolean).length;
   return <div className={styles.studio}>
     <header className={styles.toolbar}>
-      <a href="/dashboard" className={styles.brand}>JobLink<span>Resume Builder</span></a>
+      <a href={brandHref} className={styles.brand}>JobLink<span>Resume Builder</span></a>
       <div className={styles.documentName}><FileText size={17} /><span>{cv.profile.job_title || 'My resume'}</span></div>
       <div className={styles.toolbarActions}>
         <span role="status" className={styles.saveStatus}>{editor.busy ? <LoaderCircle size={15} className={styles.spinner} /> : editor.dirty ? <span className={styles.unsavedDot} /> : <Check size={15} />}{editor.busy ? 'Saving…' : editor.dirty ? 'Unsaved changes' : 'All changes saved'}</span>

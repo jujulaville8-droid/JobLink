@@ -6,12 +6,14 @@ type ApplyState = "apply" | "login" | "not-seeker" | "applied" | "closed" | "pro
 
 interface ApplyButtonProps {
   jobId: string;
+  inDashboard?: boolean;
   state: ApplyState;
   /** "primary" is the default teal treatment. */
   tone?: "warm" | "primary";
 }
 
-export default function ApplyButton({ jobId, state, tone = "primary" }: ApplyButtonProps) {
+export default function ApplyButton({ jobId, state, tone = "primary", inDashboard = false }: ApplyButtonProps) {
+  const href = `${inDashboard ? "/browse-jobs" : "/jobs"}/${jobId}/apply`;
   const actionClass = tone === "primary" ? "btn-primary" : "btn-warm";
   if (state === "closed") {
     return (
@@ -36,7 +38,7 @@ export default function ApplyButton({ jobId, state, tone = "primary" }: ApplyBut
   if (state === "profile-incomplete") {
     return (
       <Link
-        href={`/profile?returnTo=/jobs/${jobId}/apply`}
+        href={`/profile?returnTo=${href}`}
         className="flex w-full items-center justify-center btn-primary text-base"
       >
         Complete Profile to Apply
@@ -55,7 +57,7 @@ export default function ApplyButton({ jobId, state, tone = "primary" }: ApplyBut
   if (state === "login") {
     return (
       <Link
-        href={`/login?returnTo=/jobs/${jobId}/apply`}
+        href={`/login?returnTo=${href}`}
         className={`flex w-full items-center justify-center ${actionClass} text-base`}
       >
         Sign In to Apply
@@ -66,7 +68,7 @@ export default function ApplyButton({ jobId, state, tone = "primary" }: ApplyBut
   // state === "apply"
   return (
     <Link
-      href={`/jobs/${jobId}/apply`}
+      href={href}
       className={`flex w-full items-center justify-center ${actionClass} text-base`}
     >
       Apply Now

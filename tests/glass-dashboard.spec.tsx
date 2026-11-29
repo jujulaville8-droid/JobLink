@@ -179,6 +179,19 @@ describe('who gets the glass frame', () => {
 })
 
 describe('glass frame', () => {
+  it.each([
+    { href: '/browse-jobs', label: 'Browse Jobs', icon: 'search' },
+    { href: '/browse-candidates', label: 'Browse Candidates', icon: 'users' },
+  ])('points the brand and primary action to $label', async action => {
+    const { default: GlassShell } = await import('@/components/dashboard/GlassShell')
+    route.path = action.href
+    const html = renderToStaticMarkup(
+      <GlassShell workspace="Dashboard" sections={[]} action={action}><p>Page body</p></GlassShell>,
+    )
+    expect(html).toContain(`aria-label="JobLink, ${action.label.toLowerCase()}"`)
+    expect(html).toContain(`class="gw-primary-nav" aria-current="page" href="${action.href}"`)
+  })
+
   it('wraps the page and marks the page you are on', async () => {
     const { default: GlassShell } = await import('@/components/dashboard/GlassShell')
     route.path = '/my-listings/abc/applicants'
@@ -217,11 +230,13 @@ describe('job seeker home', () => {
       jobs: [{ id: 'j2', title: 'Cashier', employer: 'Island Mart', location: "St John's", jobType: 'Full time', posted: 'Today', logo: null }],
       saved: 2, unread: 0, alerts: 0,
     }} />)
-    expect(html.indexOf('action="/jobs"')).toBeLessThan(html.indexOf('Your next step'))
+    expect(html).toContain('action="/browse-jobs"')
+    expect(html.indexOf('action="/browse-jobs"')).toBeLessThan(html.indexOf('Your next step'))
     expect(html).toContain('Hi Kerisha,')
     expect(html).toContain('an employer wants to interview you')
-    expect(html).toContain('href="/jobs/j1"')
-    expect(html).toContain('href="/jobs?category=Healthcare"')
+    expect(html).toContain('href="/applications#application-a"')
+    expect(html).toContain('href="/browse-jobs?category=Healthcare"')
+    expect(html).toContain('href="/browse-jobs?job=j2"')
     expect(html).toContain('Finish my profile')
   })
 })

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/components/AuthProvider";
 import type { VisibilityMode, UserMessagingSettings } from "@/lib/types";
@@ -46,6 +47,7 @@ export default function SettingsPage() {
 
   // Visibility
   const [visibility, setVisibility] = useState<VisibilityMode>("actively_looking");
+  const [savingVisibility, setSavingVisibility] = useState(false);
 
   // Password
   const [passwords, setPasswords] = useState({
@@ -114,25 +116,33 @@ export default function SettingsPage() {
       setLoading(false);
     }
 
-    load();
+    void load().catch(() => {
+      setMessage({ type: "error", text: "Some settings could not load. Refresh this page to try again." });
+      setLoading(false);
+    });
   }, [authLoading, authUser]);
 
   const handleVisibilityChange = async (mode: VisibilityMode) => {
+    if (!authUser || savingVisibility || mode === visibility) return;
+    const previous = visibility;
     setVisibility(mode);
+    setSavingVisibility(true);
     setMessage(null);
 
-    if (!authUser) return;
-
-    const supabase = createClient();
-    const { error } = await supabase
-      .from("seeker_profiles")
-      .update({ visibility: mode, updated_at: new Date().toISOString() })
-      .eq("user_id", authUser.id);
-
-    if (error) {
-      setMessage({ type: "error", text: "Failed to update visibility." });
-    } else {
+    try {
+      const { data, error } = await createClient()
+        .from("seeker_profiles")
+        .update({ visibility: mode, updated_at: new Date().toISOString() })
+        .eq("user_id", authUser.id)
+        .select("id")
+        .maybeSingle();
+      if (error || !data) throw new Error("Unable to save profile visibility");
       setMessage({ type: "success", text: "Visibility updated." });
+    } catch {
+      setVisibility(previous);
+      setMessage({ type: "error", text: "Could not update visibility. Check your profile and try again." });
+    } finally {
+      setSavingVisibility(false);
     }
   };
 
@@ -198,6 +208,7 @@ export default function SettingsPage() {
       {/* Message */}
       {message && (
         <div
+          role={message.type === "error" ? "alert" : "status"}
           className={`mt-4 rounded-lg p-3 text-sm ${
             message.type === "success"
               ? "bg-green-50 text-green-800 border border-green-200"
@@ -208,61 +219,68 @@ export default function SettingsPage() {
         </div>
       )}
 
-      {/* Email Preferences */}
-      <section className="mt-6 rounded-card border border-border bg-surface p-6 shadow-sm">
-        <h2 className="text-lg font-semibold font-display text-text">
-          Email Notifications
-        </h2>
-        <p className="mt-1 text-sm text-text-light">
-          Choose which emails you&apos;d like to receive.
-        </p>
+      {role === "seeker" ? (
+        <section className="mt-6 rounded-card border border-border bg-surface p-6 shadow-sm">
+          <h2 className="text-lg font-semibold font-display text-text">Job Alerts</h2>
+          <p className="mt-1 text-sm text-text-light">Choose the jobs you want to hear about by email.</p>
+          <Link href="/alerts" className="mt-4 inline-flex min-h-11 items-center font-semibold text-primary hover:underline">Manage job alerts</Link>
+        </section>
+      ) : (
+        <section className="mt-6 rounded-card border border-border bg-surface p-6 shadow-sm">
+          <h2 className="text-lg font-semibold font-display text-text">
+            Email Notifications
+          </h2>
+          <p className="mt-1 text-sm text-text-light">
+            Choose which emails you&apos;d like to receive.
+          </p>
 
-        <div className="mt-4 space-y-4">
-          {[
-            {
-              key: "newJobs" as const,
-              label: "New job matches",
-              desc: "Get notified when jobs match your skills and preferences",
-            },
-            {
-              key: "applicationUpdates" as const,
-              label: "Application updates",
-              desc: "Status changes on your applications",
-            },
-            {
-              key: "weeklyDigest" as const,
-              label: "Weekly digest",
-              desc: "A weekly summary of new jobs and platform activity",
-            },
-            {
-              key: "marketing" as const,
-              label: "Tips and announcements",
-              desc: "Career tips, platform updates, and new features",
-            },
-          ].map((pref) => (
-            <label
-              key={pref.key}
-              className="flex items-start gap-3 cursor-pointer"
-            >
-              <input
-                type="checkbox"
-                checked={emailPrefs[pref.key]}
-                onChange={(e) =>
-                  setEmailPrefs((prev) => ({
-                    ...prev,
-                    [pref.key]: e.target.checked,
-                  }))
-                }
-                className="mt-0.5 h-4 w-4 rounded accent-primary"
-              />
-              <div>
-                <p className="text-sm font-medium text-text">{pref.label}</p>
-                <p className="text-xs text-text-light">{pref.desc}</p>
-              </div>
-            </label>
-          ))}
-        </div>
-      </section>
+          <div className="mt-4 space-y-4">
+            {[
+              {
+                key: "newJobs" as const,
+                label: "New job matches",
+                desc: "Get notified when jobs match your skills and preferences",
+              },
+              {
+                key: "applicationUpdates" as const,
+                label: "Application updates",
+                desc: "Status changes on your applications",
+              },
+              {
+                key: "weeklyDigest" as const,
+                label: "Weekly digest",
+                desc: "A weekly summary of new jobs and platform activity",
+              },
+              {
+                key: "marketing" as const,
+                label: "Tips and announcements",
+                desc: "Career tips, platform updates, and new features",
+              },
+            ].map((pref) => (
+              <label
+                key={pref.key}
+                className="flex items-start gap-3 cursor-pointer"
+              >
+                <input
+                  type="checkbox"
+                  checked={emailPrefs[pref.key]}
+                  onChange={(e) =>
+                    setEmailPrefs((prev) => ({
+                      ...prev,
+                      [pref.key]: e.target.checked,
+                    }))
+                  }
+                  className="mt-0.5 h-4 w-4 rounded accent-primary"
+                />
+                <div>
+                  <p className="text-sm font-medium text-text">{pref.label}</p>
+                  <p className="text-xs text-text-light">{pref.desc}</p>
+                </div>
+              </label>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Visibility (seekers only) */}
       {role === "seeker" && (
@@ -289,6 +307,7 @@ export default function SettingsPage() {
                   name="visibility"
                   value={opt.value}
                   checked={visibility === opt.value}
+                  disabled={savingVisibility}
                   onChange={() => handleVisibilityChange(opt.value)}
                   className="mt-0.5 h-4 w-4 accent-primary"
                 />

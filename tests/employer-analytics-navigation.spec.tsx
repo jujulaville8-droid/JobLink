@@ -10,7 +10,7 @@ it('has exact employer order and preserves seeker/admin arrays and unread badges
   expect([...section(nav, 'adminLinks').matchAll(/href: '([^']+)'/g)].map(m => m[1])).toEqual(["/dashboard", "/admin/inbox", "/admin/applications", "/admin/post-job", "/admin/jobs", "/admin/companies", "/admin/users", "/admin/approvals", "/admin/reports", "/admin/analytics", "/admin/featured", "/admin/emails", "/admin/testimonials", "/admin/employer-enquiries", "/admin/resume-writing"]);
   expect(layout).toContain('badge: <UnreadBadge />');
   // Admins get adminLinks plus the Verified review queue (when on) and two-step login.
-  expect(layout).toContain('userData.is_admin === true ? (nav.admin ?? nav.main).map(decorateLink)');
+  expect(layout).toContain('isAdmin ? (nav.admin ?? nav.main).map(decorateLink)');
   expect(nav).toContain('...adminLinks,');
   expect(nav).toContain("label: 'Analytics', icon: 'bar-chart'");
 });

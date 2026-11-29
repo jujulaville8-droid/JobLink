@@ -55,7 +55,7 @@ function Unavailable({ backHref }: { backHref: string }) {
 }
 
 /** The selected listing on /jobs: the right-hand pane on desktop, a full-width view on mobile. */
-export default async function JobDetailPane({ jobId, backHref }: { jobId: string; backHref: string }) {
+export default async function JobDetailPane({ jobId, backHref, inDashboard = false }: { jobId: string; backHref: string; inDashboard?: boolean }) {
   if (!JOB_ID_PATTERN.test(jobId)) return <Unavailable backHref={backHref} />;
 
   const { supabase, job, error, company, confidential } = await loadJobDetail(jobId);
@@ -135,7 +135,7 @@ export default async function JobDetailPane({ jobId, backHref }: { jobId: string
         {/* One labelled action set; Apply goes straight to the existing application form. */}
         <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-start 2xl:shrink-0">
           <div className="col-span-2 whitespace-nowrap sm:min-w-40">
-            <ApplyButton jobId={job.id} state={applyState} tone="primary" />
+            <ApplyButton jobId={job.id} state={applyState} tone="primary" inDashboard={inDashboard} />
           </div>
           {user ? (
             <SaveJobButton jobId={job.id} initialSaved={isSaved} loggedIn large />

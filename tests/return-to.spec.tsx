@@ -26,6 +26,8 @@ describe('internal return destinations', () => {
 
   it('restricts the profile return journey to an exact application route', () => {
     expect(getApplicationReturnTo(applicationPath)).toBe(applicationPath);
+    const dashboardPath = applicationPath.replace("/jobs/", "/browse-jobs/");
+    expect(getApplicationReturnTo(dashboardPath)).toBe(dashboardPath);
     for (const path of ['/members', '/profile', '/jobs/not-a-job/apply', '/jobs/123/apply', `${applicationPath}/extra`, `${applicationPath}?returnTo=//evil.example`]) {
       expect(getApplicationReturnTo(path)).toBeNull();
     }

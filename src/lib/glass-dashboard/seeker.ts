@@ -1,6 +1,7 @@
 import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { listingEmployerName } from '@/lib/confidential-employer'
+import { closedJobIdFilter } from '@/lib/job-closures'
+import { listingEmployerName, publicListingLogo } from '@/lib/confidential-employer'
 import { calculateProfileCompletion } from '@/lib/profile-completion'
 import { relativeDay } from './shared'
 
@@ -20,6 +21,8 @@ export interface SeekerHomeData {
   saved: number
   unread: number
   alerts: number
+  applicationsUnavailable?: boolean
+  jobsUnavailable?: boolean
 }
 
 /** The application states in the words a job seeker would use. */
@@ -62,13 +65,13 @@ export async function loadSeekerHome(db: SupabaseClient, userId: string, profile
   const [cv, recent, total, interviews, jobs, saved, unread, alerts] = await Promise.all([
     db.from('cv_profiles').select('id').eq('user_id', userId).maybeSingle(),
     db.from('applications')
-      .select('id, status, applied_at, job_listings(id, title, is_confidential, companies(company_name))')
+      .select('id, status, applied_at, job_listings(id, title, is_confidential, companies(company_name, is_confidential))')
       .eq('seeker_id', profile.id).order('applied_at', { ascending: false }).limit(5),
     db.from('applications').select('id', { count: 'exact', head: true }).eq('seeker_id', profile.id),
     db.from('applications').select('id', { count: 'exact', head: true }).eq('seeker_id', profile.id).eq('status', 'interview'),
     db.from('job_listings')
-      .select('id, title, location, job_type, created_at, is_confidential, companies(company_name, logo_url)')
-      .eq('status', 'active').order('created_at', { ascending: false }).limit(6),
+      .select('id, title, location, job_type, created_at, is_confidential, companies(company_name, logo_url, is_confidential)')
+      .eq('status', 'active').not('id', 'in', closedJobIdFilter(now)).order('created_at', { ascending: false }).limit(6),
     db.from('saved_jobs').select('id', { count: 'exact', head: true }).eq('seeker_id', profile.id),
     db.rpc('get_total_unread_count', { p_user_id: userId }),
     db.from('job_alerts').select('id', { count: 'exact', head: true }).eq('seeker_id', profile.id),
@@ -76,7 +79,7 @@ export async function loadSeekerHome(db: SupabaseClient, userId: string, profile
 
   const hasResume = !!cv.data || !!profile.cv_url
   const { percentage, missing } = calculateProfileCompletion({ ...profile, has_cv_profile: !!cv.data })
-  const alertCount = alerts.error ? 1 : alerts.count ?? 0
+  const alertCount = alerts.count ?? 0
 
   const applications = ((recent.data ?? []) as { id: string; status: string; applied_at: string; job_listings: Nested<{ id: string; title: string; is_confidential?: boolean; companies: Nested<{ company_name: string | null }> }> }[])
     .map((row) => {
@@ -97,8 +100,10 @@ export async function loadSeekerHome(db: SupabaseClient, userId: string, profile
     firstName: (profile.first_name as string | null | undefined)?.trim() || null,
     completion: percentage,
     missing,
-    nextStep: seekerNextStep({ missing, hasResume, alerts: alertCount }),
+    nextStep: seekerNextStep({ missing, hasResume, alerts: alerts.error ? 1 : alertCount }),
     applications,
+    applicationsUnavailable: !!recent.error,
+    jobsUnavailable: !!jobs.error,
     totalApplications: total.count ?? 0,
     interviews: interviews.count ?? 0,
     jobs: ((jobs.data ?? []) as { id: string; title: string; location: string | null; job_type: string | null; created_at: string; is_confidential?: boolean; companies: Nested<{ company_name: string | null; logo_url: string | null }> }[])
@@ -111,7 +116,7 @@ export async function loadSeekerHome(db: SupabaseClient, userId: string, profile
           location: job.location,
           jobType: job.job_type ? JOB_TYPE[job.job_type] ?? null : null,
           posted: relativeDay(job.created_at, now),
-          logo: job.is_confidential ? null : company?.logo_url ?? null,
+          logo: publicListingLogo(job.is_confidential, company),
         }
       }),
     saved: saved.count ?? 0,

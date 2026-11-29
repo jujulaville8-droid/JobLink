@@ -8,12 +8,13 @@ import { VISIBLE_CLUSTER_ROLES, type GroupedJob } from "@/lib/job-grouping";
 type Cluster = Extract<GroupedJob, { type: "cluster" }>;
 
 export default function JobCompanyCluster({
-  company, jobs, total, defaultExpanded = false, selectedId, query = "",
+  company, jobs, total, defaultExpanded = false, selectedId, query = "", basePath = "/jobs",
   savedJobIds = [], loggedIn = false,
 }: Omit<Cluster, "type"> & {
   defaultExpanded?: boolean;
   selectedId?: string;
   query?: string;
+  basePath?: "/jobs" | "/browse-jobs";
   savedJobIds?: string[];
   loggedIn?: boolean;
 }) {
@@ -24,7 +25,7 @@ export default function JobCompanyCluster({
   const renderRole = (job: Cluster["jobs"][number]) => (
     <JobCard key={job.id} job={job} inCluster loggedIn={loggedIn}
       isSaved={savedJobIds.includes(job.id)} selected={selectedId === job.id}
-      selectHref={`/jobs?${query ? `${query}&` : ""}job=${encodeURIComponent(job.id)}`} />
+      selectHref={`${basePath}?${query ? `${query}&` : ""}job=${encodeURIComponent(job.id)}`} />
   );
 
   return (

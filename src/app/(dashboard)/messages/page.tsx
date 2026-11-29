@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/AuthProvider";
 import { createClient } from "@/lib/supabase/client";
@@ -45,33 +45,39 @@ export default function MessagesPage() {
   const [archivingId, setArchivingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
+  const inboxRequest = useRef<AbortController | null>(null);
+
   const isEmployer = userRole === "employer";
   const pageTitle = isEmployer ? "Inbox" : "Messages";
 
-  const fetchInbox = useCallback(async (archived: boolean) => {
+  const fetchInbox = useCallback(async (archived: boolean, background = false) => {
+    inboxRequest.current?.abort();
+    const controller = new AbortController();
+    inboxRequest.current = controller;
     setError(null);
-    setLoading(true);
+    if (!background) setLoading(true);
     try {
-      const res = await fetch(`/api/messages/conversations${archived ? "?archived=true" : ""}`);
-      if (!res.ok) throw new Error("Failed to load conversations");
+      const res = await fetch(`/api/messages/conversations${archived ? "?archived=true" : ""}`, {
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
+      });
+      if (!res.ok) throw new Error("Unable to load messages");
       const data = await res.json();
-      setConversations(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
-      setConversations([]);
+      if (!controller.signal.aborted) setConversations(data);
+    } catch {
+      if (!controller.signal.aborted) {
+        setError("Messages could not load. Check your connection and try again.");
+        if (!background) setConversations([]);
+      }
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     if (authLoading || !user) return;
-    // Fetching the inbox is synchronising with an external system (the API),
-    // which is what effects are for. fetchInbox flips `loading` before its
-    // first await, which the lint rule reads as a cascading render; the
-    // alternative -- deferring the spinner -- would show stale rows instead.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchInbox(tab === "archived");
+    void fetchInbox(tab === "archived");
+    return () => inboxRequest.current?.abort();
   }, [user, authLoading, tab, fetchInbox]);
 
   // Realtime: refresh inbox when new messages arrive
@@ -84,7 +90,7 @@ export default function MessagesPage() {
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "messages" },
-        () => { fetchInbox(tab === "archived"); }
+        () => { void fetchInbox(tab === "archived", true); }
       )
       .subscribe();
 
@@ -122,6 +128,8 @@ export default function MessagesPage() {
     finally { setDeletingId(null); }
   }
 
+  if (!authLoading && !user) return <Link className="btn-primary" href="/login?returnTo=/messages">Sign in to view your messages</Link>;
+
   if (authLoading) {
     return <InboxSkeleton title={pageTitle} />;
   }
@@ -135,8 +143,10 @@ export default function MessagesPage() {
       {/* Tabs */}
       <div className="mt-3 flex gap-0.5 rounded-md bg-bg-alt p-0.5 w-fit">
         <button
+          type="button"
+          aria-pressed={tab === "active"}
           onClick={() => setTab("active")}
-          className={`rounded-[5px] px-3.5 py-1.5 text-[13px] font-medium transition-colors ${
+          className={`min-h-11 rounded-[5px] px-3.5 py-1.5 text-[13px] font-medium transition-colors ${
             tab === "active"
               ? "bg-white text-text shadow-sm"
               : "text-text-light hover:text-text"
@@ -145,8 +155,10 @@ export default function MessagesPage() {
           Active
         </button>
         <button
+          type="button"
+          aria-pressed={tab === "archived"}
           onClick={() => setTab("archived")}
-          className={`rounded-[5px] px-3.5 py-1.5 text-[13px] font-medium transition-colors ${
+          className={`min-h-11 rounded-[5px] px-3.5 py-1.5 text-[13px] font-medium transition-colors ${
             tab === "archived"
               ? "bg-white text-text shadow-sm"
               : "text-text-light hover:text-text"

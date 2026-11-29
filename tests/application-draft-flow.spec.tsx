@@ -19,7 +19,7 @@ vi.mock('motion/react', () => {
     for (const name of ['variants', 'initial', 'animate', 'transition', 'exit', 'whileHover', 'whileTap']) delete props[name];
     return createElement(tag, props, children);
   };
-  return { motion: { div: element('div'), button: element('button') } };
+  return { MotionConfig: ({ children }: { children: ReactNode }) => children, motion: { div: element('div'), button: element('button') } };
 });
 vi.mock('@/lib/supabase/client', () => ({ createClient: () => ({
   auth: { getUser: async () => ({ data: { user: { id: fixture.userId } } }) },

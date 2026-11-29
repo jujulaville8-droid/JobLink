@@ -12,10 +12,11 @@ const ROLE_LABEL: Record<string, string> = { employer: 'Employer', seeker: 'Job 
  * site header's avatar menu (switch between job seeker, employer and admin,
  * profile, settings, sign out), plus the way back to the main site.
  */
-export default function GlassAccountMenu() {
+export default function GlassAccountMenu({ jobsHref = "/jobs" }: { jobsHref?: string }) {
   const { user, userRole, isAdminUser, avatarUrl, logout, setUserRole } = useAuth()
   const router = useRouter()
   const [open, setOpen] = useState(false)
+  const [switchError, setSwitchError] = useState(false)
   const [switching, setSwitching] = useState<string | null>(null)
   const [failedAvatar, setFailedAvatar] = useState(false)
   const box = useRef<HTMLDivElement>(null)
@@ -35,6 +36,7 @@ export default function GlassAccountMenu() {
 
   async function switchTo(target: string) {
     if (switching) return
+    setSwitchError(false)
     setSwitching(target)
     try {
       const res = await fetch('/api/switch-role', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: target }) })
@@ -43,7 +45,11 @@ export default function GlassAccountMenu() {
         setOpen(false)
         router.push('/dashboard')
         router.refresh()
+      } else {
+        setSwitchError(true)
       }
+    } catch {
+      setSwitchError(true)
     } finally {
       setSwitching(null)
     }
@@ -54,9 +60,8 @@ export default function GlassAccountMenu() {
 
   return (
     <div className="gw-account-menu" ref={box}>
-      <button type="button" className="gw-account-trigger" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className="gw-account-trigger" aria-label={`Account menu for ${name}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
         {avatarUrl && !failedAvatar
-          // eslint-disable-next-line @next/next/no-img-element
           ? <img src={avatarUrl} alt="" onError={() => setFailedAvatar(true)} />
           : <span className="gw-account-initial">{initial}</span>}
         <span className="gw-account-text">
@@ -74,6 +79,7 @@ export default function GlassAccountMenu() {
           <button role="menuitem" type="button" onClick={() => go('/settings')}><Settings size={16} aria-hidden="true" />Settings</button>
           <div className="gw-account-divider" />
           <p className="gw-account-heading">Switch account</p>
+          {switchError && <p role="alert" className="px-3 py-2 text-sm text-red-700">Could not switch accounts. Try again.</p>}
           {switches.map((target) => (
             <button role="menuitem" type="button" key={target} disabled={!!switching} onClick={() => switchTo(target)}>
               {target === 'admin' ? <Shield size={16} aria-hidden="true" /> : <ArrowRightLeft size={16} aria-hidden="true" />}
@@ -81,7 +87,7 @@ export default function GlassAccountMenu() {
             </button>
           ))}
           <div className="gw-account-divider" />
-          <button role="menuitem" type="button" onClick={() => go('/jobs')}><Search size={16} aria-hidden="true" />Find jobs</button>
+          <button role="menuitem" type="button" onClick={() => go(jobsHref)}><Search size={16} aria-hidden="true" />Find jobs</button>
           <button role="menuitem" type="button" onClick={() => go('/')}><Home size={16} aria-hidden="true" />JobLink home</button>
           <button role="menuitem" type="button" className="gw-account-signout" onClick={() => logout()}><LogOut size={16} aria-hidden="true" />Sign out</button>
         </div>

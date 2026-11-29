@@ -83,7 +83,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en-AG" suppressHydrationWarning>
+    <html lang="en-AG" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
         <meta name="impact-site-verification" content="f3103db6-1ece-4ed4-afbb-e66b3501d3d4" />
       </head>

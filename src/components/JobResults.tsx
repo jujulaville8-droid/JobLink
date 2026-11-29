@@ -1,3 +1,4 @@
+import { getDashboardSession } from "@/lib/dashboard-session";
 import JobCompanyCluster from "@/components/JobCompanyCluster";
 import { groupJobs, type GroupedJob } from "@/lib/job-grouping";
 import { closedJobIdFilter } from "@/lib/job-closures";
@@ -19,7 +20,7 @@ interface JobResultsProps {
    * /jobs split view: cards select in place. `query` is the current list query
    * (without `job`); `selectedId` falls back to the first listing shown.
    */
-  split?: { query: string; selectedId?: string };
+  split?: { query: string; selectedId?: string; basePath?: "/jobs" | "/browse-jobs" };
 }
 
 export default async function JobResults({
@@ -28,6 +29,7 @@ export default async function JobResults({
   gridClassName = "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4",
   split,
 }: JobResultsProps) {
+  const basePath = split?.basePath ?? "/jobs";
   const groupingApplies = !!split && !searchParams.q && !searchParams.location && !searchParams.job_type && !searchParams.category;
   searchParams = { ...searchParams, category: jobCategoryFilter(searchParams.category) };
   const category = knownJobCategory(searchParams.category);
@@ -40,8 +42,10 @@ export default async function JobResults({
 
   // Fetch saved job IDs for the current user (if logged in)
   let savedJobIds: Set<string> = new Set();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (user) {
+  const user = basePath === "/browse-jobs"
+    ? (await getDashboardSession())?.user
+    : (await supabase.auth.getUser()).data.user;
+  if (user && jobs?.length) {
     const { data: profile } = await supabase
       .from("seeker_profiles")
       .select("id")
@@ -51,7 +55,8 @@ export default async function JobResults({
       const { data: savedJobs } = await supabase
         .from("saved_jobs")
         .select("job_id")
-        .eq("seeker_id", profile.id);
+        .eq("seeker_id", profile.id)
+        .in("job_id", (jobs ?? []).map(job => job.id));
       if (savedJobs) {
         savedJobIds = new Set(savedJobs.map((s) => s.job_id));
       }
@@ -110,7 +115,7 @@ export default async function JobResults({
             emphasis
           />
           <Link
-            href="/jobs"
+            href={basePath}
             className="text-sm font-medium text-text-light hover:text-primary transition-colors"
           >
             Or browse all jobs →
@@ -190,7 +195,7 @@ export default async function JobResults({
   }
 
   const selectedId = split ? split.selectedId ?? mappedJobs[0]?.id : undefined;
-  const selectHref = (id: string) => `/jobs?${split?.query ? `${split.query}&` : ""}job=${encodeURIComponent(id)}`;
+  const selectHref = (id: string) => `${basePath}?${split?.query ? `${split.query}&` : ""}job=${encodeURIComponent(id)}`;
 
   return (
     <div className={split ? undefined : "animate-fade-up"}>
@@ -214,7 +219,7 @@ export default async function JobResults({
           if (item.type === "cluster") return (
             <JobCompanyCluster key={item.company.id} {...item}
               defaultExpanded={item.jobs.some((job) => job.id === selectedId)}
-              selectedId={selectedId} query={split?.query}
+              selectedId={selectedId} query={split?.query} basePath={basePath}
               savedJobIds={[...savedJobIds]} loggedIn={!!user} />
           );
           const job = item.job;

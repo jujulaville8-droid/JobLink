@@ -1332,11 +1332,10 @@ export default function ProfilePage() {
     async function loadProfile() {
       const supabase = createClient();
 
-      const { data: existing, error } = await supabase
-        .from("seeker_profiles")
-        .select("*")
-        .eq("user_id", authUser!.id)
-        .maybeSingle();
+      const [{ data: existing, error }, { data: cvProfile }] = await Promise.all([
+        supabase.from("seeker_profiles").select("*").eq("user_id", authUser!.id).maybeSingle(),
+        supabase.from("cv_profiles").select("id, completion_percentage").eq("user_id", authUser!.id).maybeSingle(),
+      ]);
 
       if (cancelled) return;
 
@@ -1376,20 +1375,17 @@ export default function ProfilePage() {
         setMode("edit");
       }
 
-      // A resume can be built before the seeker creates their profile.
-      const { data: cvProfile } = await supabase
-        .from("cv_profiles")
-        .select("id, completion_percentage")
-        .eq("user_id", authUser!.id)
-        .maybeSingle();
-
       if (cancelled) return;
       setHasBuiltResume(!!cvProfile);
       setBuiltResumeCompletion(cvProfile?.completion_percentage ?? 0);
       setLoading(false);
     }
 
-    loadProfile();
+    void loadProfile().catch(() => {
+      if (cancelled) return;
+      setLoadError("Could not load your profile. Check your connection and try again.");
+      setLoading(false);
+    });
 
     return () => { cancelled = true; };
   }, [authLoading, authUser]);

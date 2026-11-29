@@ -1,3 +1,4 @@
+import { getDashboardSession } from "@/lib/dashboard-session";
 import VerifiedDashboardCard from "@/components/verification/DashboardCard";
 import { dashboardCard } from "@/lib/verification/seeker";
 import { verificationEnabled } from "@/lib/verification/server";
@@ -126,7 +127,7 @@ async function SeekerDashboard({ userId }: { userId: string }) {
     supabase
       .from("saved_jobs")
       .select("id", { count: "exact", head: true })
-      .eq("user_id", userId),
+      .eq("seeker_id", profile.id),
   ]);
 
   const interviewCount = (applications ?? []).filter((a: Record<string, unknown>) => a.status === "interview").length;
@@ -413,19 +414,18 @@ async function GlassEmployer({ userId, claimedId }: { userId: string; claimedId?
   );
 }
 
-async function GlassSeeker({ userId }: { userId: string }) {
-  const supabase = await createClient();
-  const { data: profile } = await supabase.from("seeker_profiles").select("*").eq("user_id", userId).maybeSingle();
+async function GlassSeeker({ userId, supabase }: { userId: string; supabase: Awaited<ReturnType<typeof createClient>> }) {
+  const { data: profile, error } = await supabase.from("seeker_profiles").select("*").eq("user_id", userId).maybeSingle();
+  if (error) throw new Error("Unable to load seeker profile");
   if (!profile) redirect("/profile");
   const { loadSeekerHome } = await import("@/lib/glass-dashboard/seeker");
   const { default: SeekerHome } = await import("@/components/dashboard/SeekerHome");
-  const data = await loadSeekerHome(supabase, userId, profile);
-  // JobLink Verified: one line of status. Null while Verified is switched off.
-  let verifiedCard: Awaited<ReturnType<typeof dashboardCard>> = null;
-  if (verificationEnabled()) {
-    const { createAdminClient } = await import("@/lib/supabase/admin");
-    verifiedCard = await dashboardCard(createAdminClient(), userId);
-  }
+  const [data, verifiedCard] = await Promise.all([
+    loadSeekerHome(supabase, userId, profile),
+    verificationEnabled()
+      ? import("@/lib/supabase/admin").then(({ createAdminClient }) => dashboardCard(createAdminClient(), userId))
+      : null,
+  ]);
   return (
     <>
       <SeekerHome data={data} verified={verifiedCard ? <VerifiedDashboardCard {...verifiedCard} /> : undefined} />
@@ -1023,26 +1023,10 @@ async function AdminDashboard() {
 
 // ----- Main Page -----
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ claimed?: string }> }) {
-  const { claimed } = await searchParams;
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login");
-  }
-
-  const { data: userData } = await supabase
-    .from("users")
-    .select("role, is_admin")
-    .eq("id", user.id)
-    .single();
-
-  const role = (userData?.role as string) ?? (user.user_metadata?.role as string) ?? "seeker";
-
-  // Same decision as the layout, so the dashboard home matches the frame around it.
-  const glass = await glassDashboardActive(role, userData?.is_admin === true);
+  const [{ claimed }, session] = await Promise.all([searchParams, getDashboardSession()]);
+  if (!session) redirect("/login");
+  const { supabase, user, role, isAdmin } = session;
+  const glass = await glassDashboardActive(role, isAdmin);
 
   if (role === "admin") {
     return glass ? <GlassAdmin /> : <AdminDashboard />;
@@ -1052,5 +1036,5 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     return glass ? <GlassEmployer userId={user.id} claimedId={claimed} /> : <EmployerDashboard userId={user.id} claimedId={claimed} />;
   }
 
-  return glass ? <GlassSeeker userId={user.id} /> : <SeekerDashboard userId={user.id} />;
+  return glass ? <GlassSeeker userId={user.id} supabase={supabase} /> : <SeekerDashboard userId={user.id} />;
 }

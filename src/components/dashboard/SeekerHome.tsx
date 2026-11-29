@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import Form from 'next/form'
 import type { ReactNode } from 'react'
 import { ArrowRight, Bell, Bookmark, Briefcase, CheckCircle2, ChevronRight, FileText, MapPin, MessageCircle, Search, Sparkles } from 'lucide-react'
 import type { SeekerApplication, SeekerHomeData } from '@/lib/glass-dashboard/seeker'
@@ -39,23 +40,24 @@ function Shortcut({ href, icon, label, count }: { href: string; icon: ReactNode;
 export default function SeekerHome({ data, verified }: { data: SeekerHomeData; verified?: ReactNode }) {
   const { nextStep } = data
   const done = data.missing.length === 0
+  const jobsHref = "/browse-jobs"
   return (
     <div className="space-y-5">
       {/* 1. Search, first and biggest */}
       <Card className="bg-gradient-to-br from-white/90 to-primary/[0.06]">
         <p className="text-sm font-medium text-text-light">{data.firstName ? `Hi ${data.firstName},` : 'Hi there,'}</p>
         <h1 className="mt-1 font-display text-[28px] font-semibold leading-tight tracking-tight text-text sm:text-4xl">Let&apos;s find your next job.</h1>
-        <form action="/jobs" method="GET" className="mt-5 flex flex-col gap-2 sm:flex-row">
+        <Form action={jobsHref} scroll className="mt-5 flex flex-col gap-2 sm:flex-row">
           <label className="flex min-h-[52px] flex-1 items-center gap-3 rounded-2xl border border-border bg-white px-4 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
             <Search className="h-5 w-5 shrink-0 text-text-muted" aria-hidden="true" />
             <span className="sr-only">Job title or keyword</span>
             <input name="q" type="search" placeholder="What job are you looking for?" className="min-w-0 flex-1 bg-transparent text-base text-text outline-none placeholder:text-text-muted" />
           </label>
           <button type="submit" className="min-h-[52px] rounded-2xl bg-primary px-6 text-base font-semibold text-white transition hover:bg-primary-dark">Search jobs</button>
-        </form>
+        </Form>
         <div className="mt-4 flex flex-wrap gap-2" aria-label="Popular categories">
           {CATEGORIES.map((category) => (
-            <Link key={category} href={`/jobs?category=${encodeURIComponent(category)}`} className="rounded-full border border-border bg-white/80 px-3.5 py-2 text-sm text-text transition hover:border-primary/40 hover:text-primary">
+            <Link key={category} href={`${jobsHref}?category=${encodeURIComponent(category)}`} className="rounded-full border border-border bg-white/80 px-3.5 py-2 text-sm text-text transition hover:border-primary/40 hover:text-primary">
               {category}
             </Link>
           ))}
@@ -74,12 +76,12 @@ export default function SeekerHome({ data, verified }: { data: SeekerHomeData; v
             <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Your next step</p>
             <h2 className="mt-0.5 text-lg font-semibold text-text">{nextStep.title}</h2>
             <p className="mt-1 text-sm leading-relaxed text-text-light">{nextStep.detail}</p>
-            <div className="mt-3 flex items-center gap-3" aria-label={`Profile ${data.completion}% complete`}>
+            <div className="mt-3 flex items-center gap-3" role="progressbar" aria-label="Profile completion" aria-valuenow={data.completion} aria-valuemin={0} aria-valuemax={100}>
               <span className="h-2 flex-1 overflow-hidden rounded-full bg-primary/10"><span className="block h-full rounded-full bg-primary" style={{ width: `${data.completion}%` }} /></span>
               <span className="text-xs font-semibold text-text-light">Profile {data.completion}%</span>
             </div>
           </div>
-          <Link href={nextStep.href} className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl bg-primary px-5 text-[15px] font-semibold text-white transition hover:bg-primary-dark">
+          <Link href={nextStep.href === "/jobs" ? jobsHref : nextStep.href} className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl bg-primary px-5 text-[15px] font-semibold text-white transition hover:bg-primary-dark">
             {nextStep.action}<ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>
@@ -97,11 +99,13 @@ export default function SeekerHome({ data, verified }: { data: SeekerHomeData; v
               Good news: {data.interviews === 1 ? 'an employer wants' : `${data.interviews} employers want`} to interview you.
             </p>
           )}
-          {data.applications.length ? (
+          {data.applicationsUnavailable ? (
+            <p role="status" className="mt-4 text-sm text-text-light">Recent applications could not load. <Link className="text-primary underline" href="/applications">Open My Applications</Link></p>
+          ) : data.applications.length ? (
             <ul className="mt-3 divide-y divide-border/70">
               {data.applications.map((application) => (
                 <li key={application.id}>
-                  <Link href={application.jobId ? `/jobs/${application.jobId}` : '/applications'} className="flex min-h-[60px] items-center gap-3 py-3">
+                  <Link href={`/applications#application-${application.id}`} className="flex min-h-[60px] items-center gap-3 py-3">
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[15px] font-semibold text-text">{application.title}</span>
                       <span className="block truncate text-sm text-text-light">{application.employer} · {application.date}</span>
@@ -114,8 +118,8 @@ export default function SeekerHome({ data, verified }: { data: SeekerHomeData; v
           ) : (
             <div className="mt-4 rounded-2xl bg-bg-alt/70 p-5 text-center">
               <p className="text-[15px] font-semibold text-text">You haven&apos;t applied to a job yet</p>
-              <p className="mt-1 text-sm text-text-light">When you apply, you can see here whether the employer has looked at it.</p>
-              <Link href="/jobs" className="mt-4 inline-flex min-h-[44px] items-center rounded-2xl bg-primary px-5 text-sm font-semibold text-white">Find a job to apply to</Link>
+              <p className="mt-1 text-sm text-text-light">When you apply, you can see here updates to its status.</p>
+              <Link href={jobsHref} className="mt-4 inline-flex min-h-[44px] items-center rounded-2xl bg-primary px-5 text-sm font-semibold text-white">Find a job to apply to</Link>
             </div>
           )}
         </Card>
@@ -124,15 +128,14 @@ export default function SeekerHome({ data, verified }: { data: SeekerHomeData; v
         <Card>
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-semibold text-text">New jobs</h2>
-            <Link href="/jobs" className="text-sm font-medium text-primary hover:underline">See all jobs</Link>
+            <Link href={jobsHref} className="text-sm font-medium text-primary hover:underline">See all jobs</Link>
           </div>
           <ul className="mt-3 space-y-2">
             {data.jobs.map((job) => (
               <li key={job.id}>
-                <Link href={`/jobs/${job.id}`} className="flex min-h-[64px] items-center gap-3 rounded-2xl border border-transparent p-2 transition hover:border-border hover:bg-white">
+                <Link href={`${jobsHref}?job=${encodeURIComponent(job.id)}`} className="flex min-h-[64px] items-center gap-3 rounded-2xl border border-transparent p-2 transition hover:border-border hover:bg-white">
                   {job.logo
-                    // eslint-disable-next-line @next/next/no-img-element
-                    ? <img src={job.logo} alt="" className="h-11 w-11 shrink-0 rounded-xl border border-border bg-white object-contain" />
+                    ? <img src={job.logo} alt="" loading="lazy" className="h-11 w-11 shrink-0 rounded-xl border border-border bg-white object-contain" />
                     : <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Briefcase className="h-5 w-5" aria-hidden="true" /></span>}
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px] font-semibold text-text">{job.title}</span>
@@ -145,7 +148,7 @@ export default function SeekerHome({ data, verified }: { data: SeekerHomeData; v
                 </Link>
               </li>
             ))}
-            {!data.jobs.length && <li className="text-sm text-text-light">No new jobs right now. Check back soon.</li>}
+            {!data.jobs.length && <li className="text-sm text-text-light">{data.jobsUnavailable ? "New jobs could not load. Open Browse Jobs to try again." : "No new jobs right now. Check back soon."}</li>}
           </ul>
         </Card>
       </div>

@@ -1,4 +1,5 @@
 import { listingEmployerName } from "@/lib/confidential-employer";
+import { glassDashboardActive } from "@/lib/glass-dashboard/mode";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -23,12 +24,13 @@ export default async function SavedJobsPage({ searchParams }: PageProps) {
     redirect("/login");
   }
 
-  const { data: profile } = await supabase
+  const { data: profile, error: profileError } = await supabase
     .from("seeker_profiles")
     .select("id")
     .eq("user_id", user.id)
-    .single();
+    .maybeSingle();
 
+  if (profileError) throw new Error("Unable to load seeker profile");
   if (!profile) {
     redirect("/profile");
   }
@@ -37,7 +39,7 @@ export default async function SavedJobsPage({ searchParams }: PageProps) {
   const from = (currentPage - 1) * ITEMS_PER_PAGE;
   const to = from + ITEMS_PER_PAGE - 1;
 
-  const { data: savedJobs, count } = await supabase
+  const { data: savedJobs, count, error } = await supabase
     .from("saved_jobs")
     .select(
       "id, saved_at, job_id, job_listings(id, company_id, title, description, location, job_type, salary_min, salary_max, salary_visible, created_at, is_confidential, companies(company_name, logo_url))",
@@ -47,8 +49,11 @@ export default async function SavedJobsPage({ searchParams }: PageProps) {
     .order("saved_at", { ascending: false })
     .range(from, to);
 
+  if (error) throw new Error("Unable to load saved jobs");
+  const browseHref = await glassDashboardActive("seeker", false) ? "/browse-jobs" : "/jobs";
   const saved = (savedJobs as Record<string, unknown>[] | null) ?? [];
   const totalPages = Math.ceil((count ?? 0) / ITEMS_PER_PAGE);
+  if (currentPage > Math.max(totalPages, 1)) redirect(totalPages > 1 ? `/saved?page=${totalPages}` : "/saved");
 
   return (
     <div>
@@ -64,7 +69,12 @@ export default async function SavedJobsPage({ searchParams }: PageProps) {
               const job = item.job_listings as Record<string, unknown> | null;
               const company = job?.companies as Record<string, unknown> | null;
 
-              if (!job) return null;
+              if (!job) return (
+                <div key={item.id as string} className="flex items-start justify-between gap-3 rounded-card border border-border bg-white p-5">
+                  <div><h2 className="font-semibold text-text">Listing unavailable</h2><p className="text-sm text-text-light">This saved job is no longer visible.</p></div>
+                  <UnsaveButton savedJobId={item.id as string} />
+                </div>
+              );
 
               const salaryMin = job.salary_min as number | null;
               const salaryMax = job.salary_max as number | null;
@@ -85,7 +95,7 @@ export default async function SavedJobsPage({ searchParams }: PageProps) {
                     <UnsaveButton savedJobId={item.id as string} />
                   </div>
 
-                  <Link href={`/jobs/${job.id}`} className="block">
+                  <Link href={browseHref === "/browse-jobs" ? `${browseHref}?job=${job.id}` : `/jobs/${job.id}`} className="block">
                     <h3 className="pr-8 font-semibold text-text hover:text-primary">
                       {job.title as string}
                     </h3>
@@ -156,7 +166,7 @@ export default async function SavedJobsPage({ searchParams }: PageProps) {
             Browse jobs and bookmark the ones you&apos;re interested in.
           </p>
           <Link
-            href="/jobs"
+            href={browseHref}
             className="mt-6 btn-primary text-sm"
           >
             Browse Jobs
