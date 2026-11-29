@@ -419,17 +419,17 @@ export default function GlassWorkspace({
       mm.add("(prefers-reduced-motion: no-preference)", () => {
         const panels = content.current?.querySelectorAll(".gw-reveal");
         if (!panels?.length) return;
+        // Opacity and a small lift only: animating a blur filter on every panel is costly on phones.
         gsap.fromTo(
           panels,
-          { y: 12, opacity: 0.45, filter: "blur(3px)" },
+          { y: 6, opacity: 0 },
           {
             y: 0,
             opacity: 1,
-            filter: "blur(0px)",
-            duration: 0.48,
-            stagger: 0.045,
-            ease: "power3.out",
-            clearProps: "transform,opacity,filter",
+            duration: 0.28,
+            stagger: 0.03,
+            ease: "power2.out",
+            clearProps: "transform,opacity",
           },
         );
       });

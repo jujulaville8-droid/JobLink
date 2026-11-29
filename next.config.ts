@@ -34,6 +34,14 @@ const CONTENT_SECURITY_POLICY = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
+  // Pages the dashboard warms on hover (router.prefetch) are reused for at most
+  // 30 seconds instead of Next's default 5 minutes, so a page opened right after
+  // a change elsewhere never shows data that old. Ordinary navigations stay fresh.
+  experimental: {
+    staleTimes: {
+      static: 30,
+    },
+  },
   // PDF text extraction imports the exact-pinned parser in a Node worker. Keep
   // those runtime modules available in Vercel's traced server function bundle.
   // Vision page rendering uses the same pdfjs build plus its native canvas

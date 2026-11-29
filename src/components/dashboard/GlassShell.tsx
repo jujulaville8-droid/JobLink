@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { ViewTransition, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import {
   AlertTriangle, BarChart3, Bookmark, Briefcase, Home, MessageCircle, Building2, CheckCircle2, FileText, Inbox, Layers, LayoutGrid, List, LogOut,
   Mail, Menu, PlusCircle, Search, Send, Settings, Shield, Star, User, Users, X, type LucideIcon,
@@ -46,7 +46,7 @@ function activeHref(pathname: string, sections: ShellSection[]): string | null {
 export default function GlassShell({ sections, workspace, tabs = [], action, children }: { sections: ShellSection[]; workspace: string; tabs?: ShellTab[]; action?: DashboardLink; children: ReactNode }) {
   const ActionIcon = action ? ICONS[action.icon] ?? Search : null
   const pathname = usePathname()
-  const { isPending, beginNavigation } = useNavigationFeedback()
+  const { isPending, pendingHref, beginNavigation, prefetch } = useNavigationFeedback()
   const [menuOpen, setMenuOpen] = useState(false)
   const drawerRef = useRef<HTMLDialogElement>(null)
   const drawerId = useId()
@@ -55,9 +55,15 @@ export default function GlassShell({ sections, workspace, tabs = [], action, chi
 
   useEffect(() => { drawerRef.current?.close() }, [pathname])
 
+  // Start loading a page as soon as the pointer rests on its link (or a finger
+  // touches it), so it is usually ready by the time the click lands.
+  const warm = (href: string) => { if (href !== pathname) prefetch(href) }
   const navigationProps = (href: string) => ({
     'aria-busy': isPending(href) || undefined,
     onClick: (event: React.MouseEvent<HTMLAnchorElement>) => beginNavigation(event, href),
+    onMouseEnter: () => warm(href),
+    onFocus: () => warm(href),
+    onTouchStart: () => warm(href),
   })
 
   const nav = (drawer: boolean) => (
@@ -108,6 +114,8 @@ export default function GlassShell({ sections, workspace, tabs = [], action, chi
   return (
     <div className="gw-shell">
       <div className="gw-shell-wash" aria-hidden="true" />
+      {/* A thin bar the moment a link is clicked, until the next page shows. */}
+      <div className="gw-progress" data-active={pendingHref ? true : undefined} aria-hidden="true" />
       <div className="gw-root gw-chrome gw-chrome-top" data-theme="light" style={chrome}>
         <header className="gw-topbar gw-glass">
           <button type="button" className="gw-icon-button gw-menu-button" aria-label="Open menu" aria-expanded={menuOpen} aria-controls={drawerId} aria-haspopup="dialog" onClick={() => { drawerRef.current?.showModal(); setMenuOpen(true) }}>
@@ -140,9 +148,10 @@ export default function GlassShell({ sections, workspace, tabs = [], action, chi
       <div className="gw-shell-stage">
         <div className="gw-root gw-chrome gw-chrome-side" data-theme="light" style={chrome}>{nav(false)}</div>
         <div className={`gw-shell-main ${isRouteActive(pathname, '/admin/applications') ? applicationStyles.applicationsShell : ''}`}>
-          <ViewTransition default="gw-page">
-            <div className="gw-shell-page">{children}</div>
-          </ViewTransition>
+          {/* A plain CSS fade on each new page. View Transitions were tried here, but a page that
+              streams in parts (like the job seeker home) started a second transition before the
+              first ended, and the browser could leave the page frozen mid-fade, nearly blank. */}
+          <div key={pathname} className="gw-shell-page gw-page-enter">{children}</div>
         </div>
       </div>
       {tabs.length > 0 && (

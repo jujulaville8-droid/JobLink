@@ -19,6 +19,7 @@ vi.mock('@/components/JobFilters', () => ({default:()=>null}));
 vi.mock('@/components/JobSearchBar', () => ({default:()=>null}));
 vi.mock('@/components/JobIndustryShortcuts', () => ({default:()=>null}));
 vi.mock('@/components/Pagination', () => ({default:()=>null}));
+vi.mock('next/navigation', async (actual) => ({ ...(await actual<typeof import('next/navigation')>()), useRouter: () => ({ refresh: () => {}, push: () => {}, prefetch: () => {} }) }));
 import { generateMetadata } from '@/app/jobs/page';
 import JobResults from '@/components/JobResults';
 beforeEach(()=>{
