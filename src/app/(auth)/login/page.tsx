@@ -107,7 +107,8 @@ export default function LoginPage() {
 
     console.log('[login] Sign-in success, redirecting', { role: userRole })
 
-    window.location.assign(postSignInDestination(userRole, returnTo, '/jobs'))
+    // Employers land on their dashboard; the public /jobs page is outside it.
+    window.location.assign(postSignInDestination(userRole, returnTo, '/dashboard'))
   }
 
   async function handleResendVerification() {
