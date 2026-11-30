@@ -44,6 +44,15 @@ export async function updateSession(request: NextRequest, event?: NextFetchEvent
 
   const pathname = request.nextUrl.pathname
 
+  // Signed-in, verified accounts browse jobs inside their dashboard. Only the
+  // /jobs list moves (search terms kept); /jobs/[id] stays shareable, and
+  // signed-out visitors and crawlers always get the public, indexable page.
+  if (pathname === '/jobs' && user?.email_confirmed_at) {
+    const url = request.nextUrl.clone()
+    url.pathname = '/browse-jobs'
+    return NextResponse.redirect(url)
+  }
+
   // Public paths — no auth or verification required.
   // /jobs and /jobs/[id] MUST be public so Google can crawl/index them.
   const publicPaths = [
