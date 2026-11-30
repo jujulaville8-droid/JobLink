@@ -272,3 +272,16 @@
     display: none;
   }
 }
+
+/* The JobLink chain-and-palm logo in place of a coloured icon tile. */
+.gw-root .gw-brand-icon.gw-brand-logo {
+  width: 32px;
+  height: 32px;
+  background: none;
+  border-radius: 0;
+}
+.gw-root .gw-brand-icon.gw-brand-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}

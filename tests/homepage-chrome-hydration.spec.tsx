@@ -77,6 +77,15 @@ function expectHomeChrome(container: HTMLElement) {
   expect(within(container).getByRole('navigation', { name: 'Footer navigation' })).toBeTruthy();
 }
 
+/** Public jobs pages: the home page's header, with the site footer and phone tab bar kept. */
+function expectJobsChrome(container: HTMLElement) {
+  expect(container.querySelector('header.home-header')).not.toBeNull();
+  expect(within(container).getByRole('navigation', { name: 'Main navigation' })).toBeTruthy();
+  expect(container.querySelector('.home-footer')).toBeNull();
+  expect(container.querySelector('footer')).not.toBeNull();
+  expect(container.querySelector('.dashboard-bottom-nav-link')).not.toBeNull();
+}
+
 function expectOrdinaryChrome(container: HTMLElement, footer: boolean, hidden = false, bottomNavHidden = hidden) {
   expect(container.querySelector('.home-header')).toBeNull();
   expect(container.querySelector('.home-footer')).toBeNull();
@@ -132,7 +141,6 @@ describe('homepage chrome server rendering and hydration', () => {
   });
 
   it.each([
-    ['/jobs', 'jobs', true, false, false],
     ['/login', '(auth)', true, false, false],
     ['/dashboard', '(dashboard)', false, false, false],
     // /profile/cv: the Navbar still hides itself, but the bottom nav now
@@ -147,6 +155,15 @@ describe('homepage chrome server rendering and hydration', () => {
     expect(recoverableErrors).toEqual([]);
     expect(container.querySelector('main')).toBe(serverMain);
     expectOrdinaryChrome(container, footer, hidden, bottomNavHidden);
+  });
+
+  it.each([['/jobs'], ['/jobs/123e4567-e89b-42d3-a456-426614174000']])('gives %s the home page header so Find jobs lands on the same-looking site', async (pathname) => {
+    const container = serverRender(pathname, 'jobs');
+    expectJobsChrome(container);
+    expect(within(container).getByRole('navigation', { name: 'Main navigation' }).querySelector('a[href="/#employers"]')).not.toBeNull();
+    const { recoverableErrors } = await hydrate(container, pathname, 'jobs');
+    expect(recoverableErrors).toEqual([]);
+    expectJobsChrome(container);
   });
 
   it('preserves the homepage chrome on the design preview route', async () => {
@@ -165,7 +182,7 @@ describe('homepage chrome server rendering and hydration', () => {
     route.pathname = '/jobs';
     route.segment = 'jobs';
     await act(async () => root.render(<Chrome />));
-    expectOrdinaryChrome(container, true);
+    expectJobsChrome(container);
     expect(container.querySelector('.dashboard-bottom-nav-link[aria-current="page"]')?.getAttribute('href')).toBe('/jobs');
 
     route.pathname = '/index';

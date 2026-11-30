@@ -1,10 +1,11 @@
 'use client'
 
+import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import {
-  AlertTriangle, BarChart3, Bookmark, Briefcase, Home, MessageCircle, Building2, CheckCircle2, FileText, Inbox, Layers, LayoutGrid, List, LogOut,
+  AlertTriangle, BarChart3, Bookmark, Briefcase, Home, MessageCircle, Building2, CheckCircle2, FileText, Inbox, LayoutGrid, List, LogOut,
   Mail, Menu, PlusCircle, Search, Send, Settings, Shield, Star, User, Users, X, type LucideIcon,
 } from 'lucide-react'
 import '@/components/ui/glass-workspace.css'
@@ -131,7 +132,7 @@ export default function GlassShell({ sections, workspace, tabs = [], action, job
             <Menu size={19} aria-hidden="true" />
           </button>
           <Link className="gw-brand" href={action?.href ?? "/"} aria-label={action ? `JobLink, ${action.label.toLowerCase()}` : undefined} {...navigationProps(action?.href ?? "/")}>
-            <span className="gw-brand-icon"><Layers size={18} strokeWidth={1.7} aria-hidden="true" /></span>
+            <span className="gw-brand-icon gw-brand-logo"><Image src="/logo-icon.png" alt="" width={32} height={32} priority /></span>
             <strong>JobLink</strong>
             <span className="gw-brand-divider" />
             <span className="gw-personal">{workspace}</span>
