@@ -192,7 +192,9 @@ export default function Navbar() {
   if (pathname === "/profile/cv") return null;
   // The host can render the root page as /index while the browser uses /.
   // Select its layout from the matched route so server and client agree.
-  if (segment === null || segment === "design-preview") return <HomeHeader />;
+  // The public jobs pages share the home page's header, so "Find jobs" from the
+  // home page lands somewhere that looks like the same site.
+  if (segment === null || segment === "design-preview" || segment === "jobs") return <HomeHeader />;
 
   return (
     <>
