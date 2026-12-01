@@ -26,7 +26,7 @@ describe('geographic application gate', () => {
     expect(signupCountry(new Headers())).toBeNull()
     expect(signupCountry(new Headers({ 'x-vercel-ip-country': 'unknown' }))).toBeNull()
   })
-  it('hides payment until the owner supplies the URL', () => expect(geoGatePaymentUrl('user')).toBeNull())
+  it('hides payment when no payment link URL is configured', () => expect(geoGatePaymentUrl('user', '')).toBeNull())
   it('keeps the SQL country backstop aligned with config', () => {
     const sql = readFileSync('supabase/migrations/20261201000000_geo_gate_applications.sql', 'utf8')
     expect(sql).toContain(`ARRAY[${GEO_GATED_COUNTRIES.map(c => `'${c}'`).join(',')}]`)
