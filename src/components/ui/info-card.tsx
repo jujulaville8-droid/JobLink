@@ -49,7 +49,7 @@ export default function CandidateProfileCard({
     name.split("").reduce((a, c) => a + c.charCodeAt(0), 0) % colors.length
 
   return (
-    <div className="group relative overflow-hidden rounded-3xl bg-white p-6 shadow-[8px_8px_16px_rgba(0,0,0,0.08),-8px_-8px_16px_rgba(255,255,255,0.9)] transition-all duration-500 hover:shadow-[12px_12px_24px_rgba(0,0,0,0.12),-12px_-12px_24px_rgba(255,255,255,1)] hover:scale-[1.02] hover:-translate-y-1 flex flex-col">
+    <div className="group relative overflow-hidden rounded-3xl bg-white p-6 shadow-[8px_8px_16px_rgba(0,0,0,0.08),-8px_-8px_16px_rgba(255,255,255,0.9)] transition-[transform,box-shadow] duration-500 hover:shadow-[12px_12px_24px_rgba(0,0,0,0.12),-12px_-12px_24px_rgba(255,255,255,1)] hover:scale-[1.02] hover:-translate-y-1 flex flex-col">
       {/* Status indicator */}
       <div className="absolute right-4 top-4 z-10">
         <div className="relative">
@@ -63,8 +63,9 @@ export default function CandidateProfileCard({
                   : "bg-gray-400",
             )}
           />
+          {/* Endless pulse only on desktop: on phones it repainted every card in the list nonstop. */}
           {status === "actively_looking" && (
-            <div className="absolute inset-0 h-3 w-3 rounded-full bg-green-500 animate-ping opacity-30" />
+            <div className="absolute inset-0 hidden h-3 w-3 rounded-full bg-green-500 opacity-30 lg:block lg:motion-safe:animate-ping" />
           )}
         </div>
       </div>
@@ -72,11 +73,15 @@ export default function CandidateProfileCard({
       {/* Profile Photo */}
       <div className="mb-4 flex justify-center relative z-10">
         <div className="relative">
-          <div className="h-24 w-24 overflow-hidden rounded-full bg-white p-1 shadow-[inset_4px_4px_8px_rgba(0,0,0,0.08),inset_-4px_-4px_8px_rgba(255,255,255,0.9)] transition-all duration-500 group-hover:shadow-[inset_6px_6px_12px_rgba(0,0,0,0.1),inset_-6px_-6px_12px_rgba(255,255,255,1)] group-hover:scale-110">
+          <div className="h-24 w-24 overflow-hidden rounded-full bg-white p-1 shadow-[inset_4px_4px_8px_rgba(0,0,0,0.08),inset_-4px_-4px_8px_rgba(255,255,255,0.9)] transition-[transform,box-shadow] duration-500 group-hover:shadow-[inset_6px_6px_12px_rgba(0,0,0,0.1),inset_-6px_-6px_12px_rgba(255,255,255,1)] group-hover:scale-110">
             {avatar ? (
               <img
                 src={avatar}
                 alt={name}
+                width={96}
+                height={96}
+                loading="lazy"
+                decoding="async"
                 className="h-full w-full rounded-full object-cover transition-transform duration-500 group-hover:scale-105"
               />
             ) : (
