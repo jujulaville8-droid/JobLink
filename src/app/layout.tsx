@@ -8,6 +8,8 @@ import TesterBanner, { testerBannerScript } from "@/components/TesterBanner";
 import BottomNav from "@/components/BottomNav";
 import Footer from "@/components/Footer";
 import SupportButton from "@/components/SupportButton";
+import NavigationProgress from "@/components/NavigationProgress";
+import { Suspense } from "react";
 import "./globals.css";
 import "@/components/home/home.css";
 
@@ -90,6 +92,7 @@ export default function RootLayout({
       </head>
       <body className={`${bodyFont.variable} antialiased font-sans`}>
         <AuthProvider>
+          <Suspense fallback={null}><NavigationProgress /></Suspense>
           <a href="#main-content" className="skip-link">Skip to main content</a>
           <TesterBanner />
           <Navbar />
