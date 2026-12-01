@@ -10,7 +10,12 @@ import ResumePreview from './ResumePreview';
 import ResumeWritingOffer from './ResumeWritingOffer';
 import styles from './studio.module.css';
 
-export default function ResumeStudio({ applicationReturnTo, brandHref = "/dashboard" }: { applicationReturnTo?: string | null; brandHref?: string }) {
+/**
+ * `embedded`: the builder sits inside the new dashboard frame, which already has
+ * the JobLink brand and navigation, so the studio drops its own brand and
+ * "Back to dashboard" link and fits the panel instead of the whole screen.
+ */
+export default function ResumeStudio({ applicationReturnTo, brandHref = "/dashboard", embedded = false }: { applicationReturnTo?: string | null; brandHref?: string; embedded?: boolean }) {
   const returnTo = getApplicationReturnTo(applicationReturnTo);
   const profileHref = returnTo ? `/profile?returnTo=${encodeURIComponent(returnTo)}` : '/profile';
   const editor = useResumeEditor();
@@ -53,9 +58,9 @@ export default function ResumeStudio({ applicationReturnTo, brandHref = "/dashbo
   const records = selection.section === 'profile' ? [] : preview[selection.section];
   const hasEditor = selection.section === 'profile' || !!selection.id;
   const wordCount = String(form.summary ?? form.description ?? '').trim().split(/\s+/).filter(Boolean).length;
-  return <div className={styles.studio}>
+  return <div className={styles.studio} data-embedded={embedded || undefined}>
     <header className={styles.toolbar}>
-      <a href={brandHref} className={styles.brand}>JobLink<span>Resume Builder</span></a>
+      {embedded ? <p className={styles.embeddedTitle}>Resume Builder</p> : <a href={brandHref} className={styles.brand}>JobLink<span>Resume Builder</span></a>}
       <div className={styles.documentName}><FileText size={17} /><span>{cv.profile.job_title || 'My resume'}</span></div>
       <div className={styles.toolbarActions}>
         <span role="status" className={styles.saveStatus}>{editor.busy ? <LoaderCircle size={15} className={styles.spinner} /> : editor.dirty ? <span className={styles.unsavedDot} /> : <Check size={15} />}{editor.busy ? 'Saving…' : editor.dirty ? 'Unsaved changes' : 'All changes saved'}</span>
@@ -67,7 +72,7 @@ export default function ResumeStudio({ applicationReturnTo, brandHref = "/dashbo
       </div>
     </header>
     <div className={styles.subbar}>
-      <a href={returnTo ? profileHref : '/dashboard'}><ArrowLeft size={15} />{returnTo ? 'Back to profile' : 'Back to dashboard'}</a>
+      {(!embedded || returnTo) && <a href={returnTo ? profileHref : '/dashboard'}><ArrowLeft size={15} />{returnTo ? 'Back to profile' : 'Back to dashboard'}</a>}
       <span className={styles.workspaceLabel}>Your resume, thoughtfully put together.</span>
       <div className={styles.mobileSwitch} aria-label="Workspace view">
         <button aria-pressed={mobileView === 'edit'} onClick={() => setMobileView('edit')}><PencilLine size={15} />Edit</button>

@@ -22,6 +22,24 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
+describe('resume builder inside the new dashboard', () => {
+  it('drops its own brand and back link when embedded in the dashboard frame', async () => {
+    const { container } = render(<ResumeStudio embedded />);
+    await screen.findByLabelText('Professional summary');
+    expect(container.querySelector('[data-embedded]')).not.toBeNull();
+    expect(screen.getByText('Resume Builder')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Back to dashboard/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^JobLink/ })).toBeNull();
+  });
+
+  it('keeps the full-screen brand and back link on the classic dashboard', async () => {
+    const { container } = render(<ResumeStudio />);
+    await screen.findByLabelText('Professional summary');
+    expect(container.querySelector('[data-embedded]')).toBeNull();
+    expect(screen.getByRole('link', { name: /Back to dashboard/ })).toBeTruthy();
+  });
+});
+
 describe('premium resume workspace', () => {
   it('offers résumé help without consultation booking, saving or losing the free builder draft', async () => {
     const user = userEvent.setup(); render(<ResumeStudio />);

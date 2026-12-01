@@ -200,3 +200,13 @@
   .error { padding: 13px 17px; font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } .primary { transition: none; } }
+
+/* Inside the dashboard frame: fit the panel, not the screen. */
+.studio[data-embedded] { min-height: 0; background: white; border-radius: 18px; border: 1px solid var(--line); overflow: clip; }
+.studio[data-embedded] .toolbar { min-height: 64px; padding: 12px 22px; }
+.embeddedTitle { margin: 0; color: var(--teal); font-size: 20px; font-weight: 750; letter-spacing: -.5px; white-space: nowrap; }
+.studio[data-embedded] .workspace { grid-template-columns: 180px minmax(0, .92fr) minmax(0, 1.08fr); min-height: 70vh; }
+.studio[data-embedded] .sections, .studio[data-embedded] .editor { min-height: 70vh; }
+.studio[data-embedded] .preview { max-height: calc(100dvh - 140px); top: 96px; }
+@media (max-width: 950px) { .studio[data-embedded] .workspace { grid-template-columns: 150px minmax(0, 1fr); } }
+@media (max-width: 600px) { .studio[data-embedded] { border-radius: 14px; } .studio[data-embedded] .workspace, .studio[data-embedded] .sections, .studio[data-embedded] .editor { min-height: 0; } .embeddedTitle { font-size: 18px; } }

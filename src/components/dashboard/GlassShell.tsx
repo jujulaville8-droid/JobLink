@@ -118,9 +118,6 @@ export default function GlassShell({ sections, workspace, tabs = [], action, job
   // sidebar, menu). Page content sits outside them and keeps the site's own styles.
   const chrome = { ...glassTheme, '--gw-blur': '22px', '--gw-opacity': 0.55, '--gw-saturation': 1.15, '--gw-tint': '#ffffff', '--gw-edge': 0.7 } as React.CSSProperties
 
-  // The resume builder is a full-screen editor of its own.
-  if (pathname === '/profile/cv') return <div className="w-full min-w-0">{children}</div>
-
   return (
     <div className="gw-shell">
       <div className="gw-shell-wash" aria-hidden="true" />

@@ -83,7 +83,10 @@ export default async function JobsBrowser({ searchParams, inDashboard = false }:
   const showDetail = !inDashboard || !!selectedId;
 
   return (
-    <div className={inDashboard ? "min-w-0" : "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-10"}>
+    // Signed-out visitors get the dashboard's soft wash and frosted panel, so the
+    // public jobs page looks like the rest of the new JobLink.
+    <div className={inDashboard ? "min-w-0" : "jobs-glass-page mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 py-4 sm:py-8"}>
+      <div className={inDashboard ? "contents" : "jobs-glass-panel"}>
       <div className={listOnlyOnDesktop}>
         {/* Page header */}
         <div className="mb-6">
@@ -163,6 +166,7 @@ export default async function JobsBrowser({ searchParams, inDashboard = false }:
         </div>}
       </div>
       {showIndex && <JobsIndexFaq facts={facts} className={listOnlyOnDesktop} />}
+      </div>
     </div>
   );
 }
