@@ -48,6 +48,86 @@ export interface JobApproval extends Omit<EmployerApproval, "approvedOn"> {
 // The original September 30 owner attestation covered only these vacancies;
 // see docs/jobposting-approvals.md for provenance and later company-wide scope.
 export const EMPLOYER_APPROVED_JOBS: Record<string, JobApproval> = {
+  // Pir8 Beach Antigua: Julian confirmed employer agreed to post, Dec 1 2026,
+  // for this Sales Representative vacancy only. Vacancy-scoped. Not confidential.
+  // Full Time is the stored job type; the description does not state it. expires_at is null.
+  "bf33533d-1961-4abc-8667-eb17c20f4726": {
+    companyId: "3c1d9c46-cde3-49cd-822f-8699fcc5139b",
+    companyName: "Pir8 Beach Antigua",
+    attestedOn: "2026-12-01",
+    evidenceReference: "Julian confirmed employer agreed to post, Dec 1 2026",
+    employmentTypeUnconfirmed: true,
+  },
+  // Cloggy's Café: Julian confirmed employer agreed to post, Dec 1 2026,
+  // for this Bartender / Waiter vacancy only. Vacancy-scoped. Not confidential.
+  // Full Time is the stored job type; the description does not state it. expires_at is null.
+  "bdbfb39b-b11c-431c-9ef6-4b0639cadcc7": {
+    companyId: "2217d166-e747-47c2-8e90-161ab15be099",
+    companyName: "Cloggy's Café",
+    attestedOn: "2026-12-01",
+    evidenceReference: "Julian confirmed employer agreed to post, Dec 1 2026",
+    employmentTypeUnconfirmed: true,
+  },
+  // Cocobay Resort: Julian confirmed employer agreed to post, Dec 1 2026,
+  // for this Maintenance Coordinator vacancy only. Vacancy-scoped. Not confidential.
+  // The listing states full-time, and job_type is full_time. expires_at is null.
+  "9eda6a98-daeb-4617-b865-c5fc95bcf81a": {
+    companyId: "235d28fa-b382-4fde-aca8-50bea9d51237",
+    companyName: "Cocobay Resort",
+    attestedOn: "2026-12-01",
+    evidenceReference: "Julian confirmed employer agreed to post, Dec 1 2026",
+  },
+  // Office Assistant: Julian confirmed employer agreed to post, Dec 1 2026,
+  // for this vacancy only. Vacancy-scoped. The listing is confidential. The public
+  // page says "Confidential employer" and "Location not provided". companyName here
+  // is that public label; matching is by company id. The stored name is not copied
+  // into this file. The job has no location of its own. Existing job-page code nulls
+  // the company for a confidential listing, so JobPosting is not emitted and no
+  // locality is invented. Full Time is the stored job type; the description does
+  // not state it. expires_at is null. No numeric salary.
+  "d09b1035-238f-4bf6-b7d1-11076d250317": {
+    companyId: "72f7a8ad-9850-45db-aa34-71e853d833a8",
+    companyName: "Confidential employer",
+    attestedOn: "2026-12-01",
+    evidenceReference: "Julian confirmed employer agreed to post, Dec 1 2026",
+    employmentTypeUnconfirmed: true,
+  },
+  // Driver: Julian confirmed employer agreed to post, Dec 1 2026, for this
+  // vacancy only. Vacancy-scoped. The listing is confidential. The public page
+  // says "Confidential employer". companyName here is that public label. The
+  // stored name is not copied into this file. The closed duplicate
+  // f6d2745c-a2d1-496b-9ff1-be981dad3f8a is a different listing and is not
+  // allowlisted. Job location is Antigua. Existing job-page code nulls the
+  // company, so JobPosting is not emitted. The description says the role is
+  // available as part time or full time; job_type is full_time. expires_at is
+  // null, so the description's December 15, 2026 sentence is not validThrough.
+  "09a56901-05d5-4047-87c0-9d0545a15ba1": {
+    companyId: "cc0205c4-cffa-4141-8e50-97e83955684e",
+    companyName: "Confidential employer",
+    attestedOn: "2026-12-01",
+    evidenceReference: "Julian confirmed employer agreed to post, Dec 1 2026",
+    employmentTypeUnconfirmed: true,
+  },
+  // Antigua and Barbuda Electoral Commission (ABEC): Julian confirmed employer
+  // agreed to post, Dec 1 2026, for this Registration Clerk vacancy only.
+  // Vacancy-scoped. Not confidential. The listing states full-time, and
+  // job_type is full_time. expires_at is null. The description's December 31,
+  // 2026 date is not validThrough.
+  "cd82e26b-86be-44f1-a270-ab3237fd1ab2": {
+    companyId: "338f75d4-5f96-4a4d-a1be-89cf621a8050",
+    companyName: "Antigua and Barbuda Electoral Commission (ABEC)",
+    attestedOn: "2026-12-01",
+    evidenceReference: "Julian confirmed employer agreed to post, Dec 1 2026",
+  },
+  // Sharefold Media: Julian confirmed employer agreed to post, Dec 1 2026,
+  // for this Administrative Assistant vacancy only. Vacancy-scoped. Not confidential.
+  // The listing states full-time, and job_type is full_time. expires_at is null.
+  "d31cdcd4-280d-4101-a03a-36b2a4d52725": {
+    companyId: "45a508bc-9c56-488a-98f0-0a00c988c301",
+    companyName: "Sharefold Media",
+    attestedOn: "2026-12-01",
+    evidenceReference: "Julian confirmed employer agreed to post, Dec 1 2026",
+  },
   // Clinical Medical Assistant: site owner Julian approved the Google Jobs allowlist
   // on 2026-11-13, and the employer gave permission the same day. Vacancy-scoped only.
   // The listing is confidential. The public page says "Confidential employer" and shows

@@ -715,3 +715,125 @@ postal code. The industry on the page is Gas station / service centre, so
 | --- | --- | --- | --- | --- |
 | Confidential employer — Clinical Medical Assistant | `45b8e81c-d9b2-4604-867f-cd10835cf3a3` | `b2c41f29-5d70-4d4e-b978-38e46f20cbce` | 2026-11-13 | Site owner approved the allowlist on 2026-11-13, and the employer gave permission the same day, for this already-live admin-posted confidential listing (created 2026-11-13 in America/Antigua). |
 | Mount Joy Service Centre — Pump Attendant / Cashier | `98ab1673-6109-4e0f-af98-e3ce3a75482b` | `aa6580a8-1628-4e0e-a634-26b4736e68fd` | 2026-11-13 | Site owner approved the allowlist on 2026-11-13, and the employer gave permission the same day, for this already-live admin-posted listing (created 2026-11-13 in America/Antigua). |
+
+## December 1, 2026 vacancy-scoped allowlist
+
+This change records seven vacancy-scoped entries in `EMPLOYER_APPROVED_JOBS`,
+each bound to both the job ID and that job's company ID. No company-wide
+permission is claimed. Julian confirmed on December 1, 2026 that the employers
+agreed for these live jobs. No email address, phone number, or message content
+is copied here. No closure entry is added. Stored listing content, status and
+the application route are unchanged; no database writes.
+
+All seven listings are active and admin-posted. None has a salary amount or
+benefits, and `expires_at` is null. None is in the public-deadline map, and
+none of these records sets `validThrough`, so no `validThrough` is emitted.
+`datePosted` stays the stored `created_at`. `salary_visible` is true on each
+row, but `salary_min` and `salary_max` are null, so no `baseSalary` is emitted.
+The public descriptions contain no email address and no phone number.
+
+Pir8 Beach Antigua and Cloggy's Café store `full_time`, and those descriptions
+do not state the type, so `employmentTypeUnconfirmed` is set. On current main
+that flag does not omit `employmentType`; the markup follows the stored
+`job_type`, which is `FULL_TIME`. Cocobay Resort, ABEC, and Sharefold Media
+state that the role is full-time, and `job_type` is `full_time`, so the flag
+is not set and `employmentType` is `FULL_TIME`. The two confidential listings
+also store `full_time`. The Office Assistant description does not state the
+type, so its flag is set. The Driver description says the role is available as
+part time or full time, so its flag is set. Neither confidential page emits
+`JobPosting`, for the reason below.
+
+Company ids for the named employers are the ids on the live "View company
+profile" links, and they match each listing's stored `company_id`. Each of
+those job pages returned HTTP 200 on December 1, 2026. None of these vacancies
+is a Kaye's Job Agency role, a Donut Ace listing, or an ELand listing.
+
+Pir8 Beach Antigua has no job location of its own. The company address is
+Seafort Beach, St. Mary's, Antigua, so the address is that locality, region
+Saint Mary, and country AG. Industry is Tourism & Hospitality. A stored logo
+is included. There is no website or company description. `created_at` is
+`2026-11-27 15:17:16.327818+00`, still 2026-11-27 in America/Antigua.
+
+Cloggy's Café has no job location of its own. The company address is
+Catamaran Marina, Falmouth Harbour, Antigua, so the address is that locality,
+region Saint Paul, and country AG. Industry is Food & Beverage. There is no
+logo, website, or company description. `created_at` is
+`2026-11-27 19:03:52.334635+00`, still 2026-11-27 in America/Antigua.
+
+Cocobay Resort has no job location of its own. The company address is Valley
+Church, Antigua. Valley Church is not a mapped parish, so the address is
+locality Valley Church and country AG, with no region, street, or postal code.
+Industry is Tourism & Hospitality. A stored logo and the stored website
+`https://cocobayresort.com/` are included. There is no company description.
+`created_at` is `2026-11-28 01:08:36.34168+00`, which is still 2026-11-27 in
+America/Antigua.
+
+Sharefold Media has no job location of its own. The company address is
+St. John's, Antigua, so the address is locality St. John's, region Saint John,
+and country AG. Industry is Marketing & Media. A stored logo and the stored
+website `https://www.sharefoldmedia.com/` are included. There is no company
+description. The description calls the role hybrid and mentions some
+work-from-home. The job's own location is null, and remote markup is taken
+only from that field, so `jobLocationType` is not `TELECOMMUTE`. `created_at`
+is `2026-11-25 22:32:14.545526+00`, still 2026-11-25 in America/Antigua.
+
+ABEC's public company name is Antigua and Barbuda Electoral Commission (ABEC).
+The company address is Antigua and Barbuda, which is the country only, so the
+JobPosting address is country AG with no locality or region. The description
+names the Barbuda Registration Unit and the St. Philip South Registration
+Unit. That text stays in the description. It is not the location field, so it
+is not copied into `addressLocality` or `addressRegion`. Industry is
+Government & Civil Service. A stored logo is included. There is no website or
+company description. The description says to apply by December 31, 2026.
+`expires_at` is null, and this vacancy is not in the public-deadline map, so
+that sentence is not `validThrough`. The existing presentation helper does not
+remove it, because it is not a labelled application-deadline line.
+`created_at` is `2026-11-30 20:33:54.249101+00`, still 2026-11-30 in
+America/Antigua.
+
+The Office Assistant and Driver listings are confidential. Each public page
+says "Confidential employer" and shows no business name, logo, or website.
+The allowlist `companyName` is that public label. The company id comes from
+the listing record; the stored business name is not written here. Existing
+job-page code sets the company to null when `is_confidential` is true, and
+JobPosting is emitted only when that company has a name. Allowlisting these
+two vacancies therefore does not emit `JobPosting`. There is no
+`hiringOrganization`, logo, `sameAs`, contact field, or `jobLocation` in
+their JSON-LD. The page's other structured data remains the existing
+`BreadcrumbList`.
+
+The Office Assistant job location is null. With the company nulled, the page
+shows "Location not provided". The builder does not infer a town from the
+description, and it does not copy a hidden company address onto the page. A
+missing location on a named employer would still be only country AG, with no
+locality and no region: the same output the empty-location test already
+expects, not an invented town. This vacancy does not reach that output,
+because the confidential company is null and the JobPosting script is not
+rendered. No location was added and the builder was not changed. The
+description says salary will be discussed at interview. There is no numeric
+amount, so no `baseSalary` would be emitted. `created_at` is
+`2026-11-28 17:24:41.954874+00`, still 2026-11-28 in America/Antigua.
+
+The Driver job location is Antigua. The page shows Antigua. That place is the
+country only, so a JobPosting address would be country AG with no locality or
+region. None is emitted, because the company is null. The description says
+the role is available as part time or full time, and it contains
+"Application deadline: December 15, 2026." `expires_at` is null, so that
+sentence is not `validThrough`. The existing presentation helper hides that
+labelled line on the page and would hide it in a JobPosting description. The
+stored description is unchanged. `created_at` is
+`2026-11-30 15:38:53.883501+00`, still 2026-11-30 in America/Antigua.
+
+The closed Driver listing `f6d2745c-a2d1-496b-9ff1-be981dad3f8a` is not
+allowlisted. Its public page returned HTTP 404 on December 1, 2026. It is a
+different vacancy from `09a56901-05d5-4047-87c0-9d0545a15ba1`.
+
+| Job | Job ID | Company ID | Attested on | Evidence |
+| --- | --- | --- | --- | --- |
+| Pir8 Beach Antigua — Sales Representative | `bf33533d-1961-4abc-8667-eb17c20f4726` | `3c1d9c46-cde3-49cd-822f-8699fcc5139b` | 2026-12-01 | Julian confirmed employer agreed to post, Dec 1 2026 |
+| Cloggy's Café — Bartender / Waiter | `bdbfb39b-b11c-431c-9ef6-4b0639cadcc7` | `2217d166-e747-47c2-8e90-161ab15be099` | 2026-12-01 | Julian confirmed employer agreed to post, Dec 1 2026 |
+| Cocobay Resort — Maintenance Coordinator | `9eda6a98-daeb-4617-b865-c5fc95bcf81a` | `235d28fa-b382-4fde-aca8-50bea9d51237` | 2026-12-01 | Julian confirmed employer agreed to post, Dec 1 2026 |
+| Confidential employer — Office Assistant | `d09b1035-238f-4bf6-b7d1-11076d250317` | `72f7a8ad-9850-45db-aa34-71e853d833a8` | 2026-12-01 | Julian confirmed employer agreed to post, Dec 1 2026 |
+| Confidential employer — Driver | `09a56901-05d5-4047-87c0-9d0545a15ba1` | `cc0205c4-cffa-4141-8e50-97e83955684e` | 2026-12-01 | Julian confirmed employer agreed to post, Dec 1 2026 |
+| Antigua and Barbuda Electoral Commission (ABEC) — Registration Clerk | `cd82e26b-86be-44f1-a270-ab3237fd1ab2` | `338f75d4-5f96-4a4d-a1be-89cf621a8050` | 2026-12-01 | Julian confirmed employer agreed to post, Dec 1 2026 |
+| Sharefold Media — Administrative Assistant | `d31cdcd4-280d-4101-a03a-36b2a4d52725` | `45a508bc-9c56-488a-98f0-0a00c988c301` | 2026-12-01 | Julian confirmed employer agreed to post, Dec 1 2026 |

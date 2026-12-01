@@ -1876,3 +1876,350 @@ describe('98ab1673-6109-4e0f-af98-e3ce3a75482b November 13 Mount Joy allowlist',
     expect((await schemas()).map(schema => schema['@type'])).toContain('JobPosting');
   });
 });
+
+const DECEMBER_1_EVIDENCE = 'Julian confirmed employer agreed to post, Dec 1 2026';
+const ABEC_DESCRIPTION = 'The Antigua and Barbuda Electoral Commission (ABEC) is hiring Registration Clerks for the Barbuda Registration Unit and the St. Philip South Registration Unit. This is a full-time role.\n\nApply through this JobLink Antigua job page by December 31, 2026.';
+
+describe.each([
+  ['bf33533d-1961-4abc-8667-eb17c20f4726', '3c1d9c46-cde3-49cd-822f-8699fcc5139b', 'Pir8 Beach Antigua', 'Sales Representative', '2026-11-27T15:17:16.327818Z', true, "Seafort Beach, St. Mary's, Antigua", "Seafort Beach, St. Mary's", 'Saint Mary', 'Tourism & Hospitality', null, 'Hiring for this Sales Representative vacancy.'],
+  ['bdbfb39b-b11c-431c-9ef6-4b0639cadcc7', '2217d166-e747-47c2-8e90-161ab15be099', "Cloggy's Café", 'Bartender / Waiter', '2026-11-27T19:03:52.334635Z', true, 'Catamaran Marina, Falmouth Harbour, Antigua', 'Catamaran Marina, Falmouth Harbour', 'Saint Paul', 'Food & Beverage', null, 'Hiring for this Bartender / Waiter vacancy.'],
+  ['9eda6a98-daeb-4617-b865-c5fc95bcf81a', '235d28fa-b382-4fde-aca8-50bea9d51237', 'Cocobay Resort', 'Maintenance Coordinator', '2026-11-28T01:08:36.34168Z', false, 'Valley Church, Antigua', 'Valley Church', null, 'Tourism & Hospitality', 'https://cocobayresort.com/', 'Hiring for this Maintenance Coordinator vacancy.'],
+  ['cd82e26b-86be-44f1-a270-ab3237fd1ab2', '338f75d4-5f96-4a4d-a1be-89cf621a8050', 'Antigua and Barbuda Electoral Commission (ABEC)', 'Registration Clerk', '2026-11-30T20:33:54.249101Z', false, 'Antigua and Barbuda', null, null, 'Government & Civil Service', null, ABEC_DESCRIPTION],
+  ['d31cdcd4-280d-4101-a03a-36b2a4d52725', '45a508bc-9c56-488a-98f0-0a00c988c301', 'Sharefold Media', 'Administrative Assistant', '2026-11-25T22:32:14.545526Z', false, "St. John's, Antigua", "St. John's", 'Saint John', 'Marketing & Media', 'https://www.sharefoldmedia.com/', 'Hiring for this Administrative Assistant vacancy.'],
+] as const)('%s December 1 vacancy-scoped allowlist', (jobId, companyId, companyName, title, createdAt, unconfirmed, companyLocation, locality, region, industry, website, description) => {
+  beforeEach(() => {
+    vi.setSystemTime(new Date('2026-12-01T16:00:00Z'));
+    db.job!.id = jobId;
+    db.job!.company_id = companyId;
+    db.job!.company.id = companyId;
+    db.job!.company.company_name = companyName;
+    db.job!.company.location = companyLocation;
+    db.job!.company.website = website;
+    db.job!.company.logo_url = null;
+    db.job!.company.description = null;
+    const company = db.job!.company as Omit<NonNullable<typeof db.job>['company'], 'industry'> & {
+      industry: string | null;
+      contact_email?: string;
+      contact_phone?: string;
+    };
+    company.industry = industry;
+    company.contact_email = 'hidden-contact@example.com';
+    company.contact_phone = '268-555-0100';
+    db.job!.title = title;
+    db.job!.location = null;
+    db.job!.job_type = 'full_time';
+    db.job!.description = description;
+    const listing = db.job as NonNullable<typeof db.job> & { benefits?: string[]; is_confidential?: boolean };
+    listing.benefits = [];
+    listing.is_confidential = false;
+    db.job!.status = 'active';
+    db.job!.expires_at = null;
+    db.job!.created_at = createdAt;
+    db.job!.salary_min = null;
+    db.job!.salary_max = null;
+    db.job!.salary_visible = true;
+    db.job!.posted_by_admin = true;
+  });
+
+  it('emits JobPosting for only the recorded vacancy without a deadline, pay, or contact details', async () => {
+    const before = structuredClone(db.job);
+    expect(EMPLOYER_APPROVED_COMPANIES).not.toHaveProperty(companyId);
+    expect(getEmployerApproval(companyId, jobId)).toMatchObject({
+      companyId, companyName, attestedOn: '2026-12-01', evidenceReference: DECEMBER_1_EVIDENCE,
+    });
+    expect(EMPLOYER_APPROVED_JOBS[jobId].validThrough).toBeUndefined();
+    expect(EMPLOYER_APPROVED_JOBS[jobId].employmentTypeUnconfirmed).toBe(unconfirmed ? true : undefined);
+    const schema = (await schemas())[0];
+    expect(schema).toMatchObject({
+      '@type': 'JobPosting',
+      identifier: { value: jobId },
+      title,
+      directApply: false,
+      datePosted: createdAt,
+      employmentType: 'FULL_TIME',
+      hiringOrganization: { '@type': 'Organization', name: companyName },
+    });
+    expect(schema.jobLocation.address.addressCountry).toBe('AG');
+    if (locality) expect(schema.jobLocation.address.addressLocality).toBe(locality);
+    else expect(schema.jobLocation.address).not.toHaveProperty('addressLocality');
+    if (region) expect(schema.jobLocation.address.addressRegion).toBe(region);
+    else expect(schema.jobLocation.address).not.toHaveProperty('addressRegion');
+    expect(schema.jobLocation.address).not.toHaveProperty('streetAddress');
+    expect(schema.jobLocation.address).not.toHaveProperty('postalCode');
+    if (industry) expect(schema.industry).toBe(industry);
+    else expect(schema).not.toHaveProperty('industry');
+    if (website) expect(schema.hiringOrganization.sameAs).toBe(website);
+    else expect(schema.hiringOrganization).not.toHaveProperty('sameAs');
+    expect(schema).not.toHaveProperty('jobLocationType');
+    expect(schema).not.toHaveProperty('applicantLocationRequirements');
+    expect(schema).not.toHaveProperty('validThrough');
+    expect(schema).not.toHaveProperty('baseSalary');
+    expect(schema).not.toHaveProperty('jobBenefits');
+    expect(schema.datePosted).not.toBe('2026-12-01');
+    const markup = JSON.stringify(schema);
+    expect(markup).not.toContain('hidden-contact@example.com');
+    expect(markup).not.toContain('268-555-0100');
+    expect(markup).not.toMatch(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+    for (const paragraph of description.split(/\n\s*\n/)) {
+      expect(schema.description).toContain(paragraph.trim());
+    }
+    const html = await pageHtml();
+    expect(html).toContain(title);
+    expect(html).toContain('Sign In to Apply');
+    expect(html).not.toContain('hidden-contact@example.com');
+    expect(db.job).toEqual(before);
+  });
+
+  it('emits validThrough only when expires_at is stored', async () => {
+    expect(EMPLOYER_APPROVED_JOBS[jobId].validThrough).toBeUndefined();
+    expect((await schemas())[0]).not.toHaveProperty('validThrough');
+    db.job!.expires_at = '2026-12-20T12:00:00Z';
+    expect((await schemas())[0].validThrough).toBe('2026-12-20T12:00:00.000Z');
+    expect((await schemas())[0].employmentType).toBe('FULL_TIME');
+    expect((await schemas())[0]).not.toHaveProperty('baseSalary');
+  });
+
+  it('excludes other vacancies at the same company', async () => {
+    db.job!.id = 'synthetic-other-vacancy';
+    expect(getEmployerApproval(companyId, db.job!.id)).toBeNull();
+    expect((await schemas()).map(schema => schema['@type'])).toEqual(['BreadcrumbList']);
+  });
+
+  it('does not carry permission to a different company', async () => {
+    db.job!.company_id = 'synthetic-other-company';
+    db.job!.company.id = db.job!.company_id;
+    expect(getEmployerApproval(db.job!.company_id, jobId)).toBeNull();
+    expect((await schemas()).map(schema => schema['@type'])).toEqual(['BreadcrumbList']);
+  });
+
+  it('stays live well into the future because no closure or deadline is recorded', async () => {
+    vi.setSystemTime(new Date('2027-03-01T14:00:00Z'));
+    expect((await schemas()).map(schema => schema['@type'])).toContain('JobPosting');
+    expect((await schemas())[0]).not.toHaveProperty('validThrough');
+  });
+});
+
+describe('d09b1035-238f-4bf6-b7d1-11076d250317 December 1 confidential Office Assistant allowlist', () => {
+  const jobId = 'd09b1035-238f-4bf6-b7d1-11076d250317';
+  const companyId = '72f7a8ad-9850-45db-aa34-71e853d833a8';
+  const sentinelName = 'Sentinel Hidden Employer';
+  const sentinelEmail = 'hidden-contact@example.com';
+  const sentinelPhone = '+1-268-555-0199';
+  const sentinelLogo = 'https://example.com/hidden-logo.png';
+  const sentinelSite = 'https://hidden-employer.example';
+  const description = 'We are hiring an Office Assistant to join our team in Antigua.\n\nResponsibilities:\n- Greeting and assisting visitors, welcoming clients and guests and helping them with what they need\n- Supporting the team, helping managers and other staff with day-to-day admin tasks to keep the office running smoothly\n\nRequirements:\n- Valid driver\'s license\n\nSalary will be discussed at interview. Apply through JobLink Antigua.';
+
+  beforeEach(() => {
+    vi.setSystemTime(new Date('2026-12-01T16:00:00Z'));
+    db.job!.id = jobId;
+    db.job!.company_id = companyId;
+    db.job!.company.id = companyId;
+    db.job!.company.company_name = sentinelName;
+    db.job!.company.location = 'Sentinel Cove';
+    db.job!.company.website = sentinelSite;
+    const company = db.job!.company as Omit<NonNullable<typeof db.job>['company'], 'industry' | 'logo_url' | 'description'> & {
+      industry: string | null;
+      logo_url: string | null;
+      description: string | null;
+      contact_email?: string;
+      contact_phone?: string;
+      legal_name?: string;
+    };
+    company.logo_url = sentinelLogo;
+    company.description = 'Hidden company profile.';
+    company.industry = 'Hidden Industry';
+    company.contact_email = sentinelEmail;
+    company.contact_phone = sentinelPhone;
+    company.legal_name = 'Hidden Legal Name Ltd';
+    db.job!.title = 'Office Assistant';
+    db.job!.location = null;
+    db.job!.job_type = 'full_time';
+    db.job!.description = description;
+    db.job!.status = 'active';
+    db.job!.expires_at = null;
+    db.job!.created_at = '2026-11-28T17:24:41.954874Z';
+    db.job!.salary_min = null;
+    db.job!.salary_max = null;
+    db.job!.salary_visible = true;
+    db.job!.posted_by_admin = true;
+    const listing = db.job as NonNullable<typeof db.job> & { benefits?: string[]; is_confidential?: boolean };
+    listing.benefits = [];
+    listing.is_confidential = true;
+  });
+
+  it('records the vacancy without emitting JobPosting, a location, or the hidden employer', async () => {
+    const before = structuredClone(db.job);
+    expect(EMPLOYER_APPROVED_COMPANIES).not.toHaveProperty(companyId);
+    expect(getEmployerApproval(companyId, jobId)).toMatchObject({
+      companyId,
+      companyName: 'Confidential employer',
+      attestedOn: '2026-12-01',
+      evidenceReference: DECEMBER_1_EVIDENCE,
+      employmentTypeUnconfirmed: true,
+    });
+    expect(EMPLOYER_APPROVED_JOBS[jobId].validThrough).toBeUndefined();
+    const data = await schemas();
+    expect(data.map(schema => schema['@type'])).toEqual(['BreadcrumbList']);
+    const markup = JSON.stringify(data);
+    expect(markup).not.toContain('JobPosting');
+    expect(markup).not.toContain('hiringOrganization');
+    expect(markup).not.toContain('addressCountry');
+    expect(markup).not.toContain('addressLocality');
+    expect(markup).not.toContain(sentinelName);
+    expect(markup).not.toContain(sentinelEmail);
+    expect(markup).not.toContain(sentinelPhone);
+    expect(markup).not.toContain(sentinelLogo);
+    expect(markup).not.toContain(sentinelSite);
+    expect(markup).not.toContain('Sentinel Cove');
+    expect(markup).not.toContain('Hidden Legal Name');
+    expect(markup).not.toContain('Hidden Industry');
+    expect(markup).not.toContain('baseSalary');
+    const html = await pageHtml();
+    expect(html).toContain('Confidential employer');
+    expect(html).toContain('Office Assistant');
+    expect(html).toContain('Location not provided');
+    expect(html).toContain('Salary will be discussed at interview.');
+    expect(html).toContain('Sign In to Apply');
+    expect(html).not.toContain(sentinelName);
+    expect(html).not.toContain(sentinelEmail);
+    expect(html).not.toContain(sentinelPhone);
+    expect(html).not.toContain(sentinelLogo);
+    expect(html).not.toContain(sentinelSite);
+    expect(html).not.toContain('Sentinel Cove');
+    expect(html).not.toContain('tel:');
+    const metadata = await generateMetadata({ params: Promise.resolve({ id: jobId }) });
+    expect(JSON.stringify(metadata)).not.toContain(sentinelName);
+    expect(JSON.stringify(metadata)).not.toContain(sentinelEmail);
+    expect(metadata.title).toEqual({ absolute: 'Office Assistant at Confidential employer | JobLink' });
+    expect(db.job).toEqual(before);
+  });
+
+  it('does not turn a stored expires_at into an approval deadline or a JobPosting', async () => {
+    db.job!.expires_at = '2026-12-20T12:00:00Z';
+    expect(EMPLOYER_APPROVED_JOBS[jobId].validThrough).toBeUndefined();
+    expect((await schemas()).map(schema => schema['@type'])).toEqual(['BreadcrumbList']);
+  });
+
+  it('excludes other vacancies at the same company', async () => {
+    db.job!.id = 'synthetic-other-vacancy';
+    expect(getEmployerApproval(companyId, db.job!.id)).toBeNull();
+    expect((await schemas()).map(schema => schema['@type'])).toEqual(['BreadcrumbList']);
+  });
+
+  it('does not carry permission to a different company', async () => {
+    db.job!.company_id = 'synthetic-other-company';
+    db.job!.company.id = db.job!.company_id;
+    expect(getEmployerApproval(db.job!.company_id, jobId)).toBeNull();
+    expect((await schemas()).map(schema => schema['@type'])).toEqual(['BreadcrumbList']);
+  });
+});
+
+describe('09a56901-05d5-4047-87c0-9d0545a15ba1 December 1 confidential Driver allowlist', () => {
+  const jobId = '09a56901-05d5-4047-87c0-9d0545a15ba1';
+  const companyId = 'cc0205c4-cffa-4141-8e50-97e83955684e';
+  const sentinelName = 'Sentinel Hidden Employer';
+  const sentinelEmail = 'hidden-contact@example.com';
+  const sentinelPhone = '+1-268-555-0199';
+  const sentinelLogo = 'https://example.com/hidden-logo.png';
+  const sentinelSite = 'https://hidden-employer.example';
+  const description = 'A private employer in Antigua is hiring a Driver. The role is available as part time or full time.\n\nIf you are a reliable driver looking for work, apply through JobLink Antigua and your application will be sent straight to the employer.\n\nApplication deadline: December 15, 2026.';
+
+  beforeEach(() => {
+    vi.setSystemTime(new Date('2026-12-01T16:00:00Z'));
+    db.job!.id = jobId;
+    db.job!.company_id = companyId;
+    db.job!.company.id = companyId;
+    db.job!.company.company_name = sentinelName;
+    db.job!.company.location = 'Sentinel Cove';
+    db.job!.company.website = sentinelSite;
+    const company = db.job!.company as Omit<NonNullable<typeof db.job>['company'], 'industry' | 'logo_url' | 'description'> & {
+      industry: string | null;
+      logo_url: string | null;
+      description: string | null;
+      contact_email?: string;
+      contact_phone?: string;
+      legal_name?: string;
+    };
+    company.logo_url = sentinelLogo;
+    company.description = 'Hidden company profile.';
+    company.industry = 'Hidden Industry';
+    company.contact_email = sentinelEmail;
+    company.contact_phone = sentinelPhone;
+    company.legal_name = 'Hidden Legal Name Ltd';
+    db.job!.title = 'Driver';
+    db.job!.location = 'Antigua' as unknown as null;
+    db.job!.job_type = 'full_time';
+    db.job!.description = description;
+    db.job!.status = 'active';
+    db.job!.expires_at = null;
+    db.job!.created_at = '2026-11-30T15:38:53.883501Z';
+    db.job!.salary_min = null;
+    db.job!.salary_max = null;
+    db.job!.salary_visible = true;
+    db.job!.posted_by_admin = true;
+    const listing = db.job as NonNullable<typeof db.job> & { benefits?: string[]; is_confidential?: boolean };
+    listing.benefits = [];
+    listing.is_confidential = true;
+  });
+
+  it('records the vacancy without emitting JobPosting, a deadline, or the hidden employer', async () => {
+    const before = structuredClone(db.job);
+    expect(EMPLOYER_APPROVED_COMPANIES).not.toHaveProperty(companyId);
+    expect(getEmployerApproval(companyId, jobId)).toMatchObject({
+      companyId,
+      companyName: 'Confidential employer',
+      attestedOn: '2026-12-01',
+      evidenceReference: DECEMBER_1_EVIDENCE,
+      employmentTypeUnconfirmed: true,
+    });
+    expect(EMPLOYER_APPROVED_JOBS[jobId].validThrough).toBeUndefined();
+    const data = await schemas();
+    expect(data.map(schema => schema['@type'])).toEqual(['BreadcrumbList']);
+    const markup = JSON.stringify(data);
+    expect(markup).not.toContain('JobPosting');
+    expect(markup).not.toContain('hiringOrganization');
+    expect(markup).not.toContain('validThrough');
+    expect(markup).not.toContain('December 15, 2026');
+    expect(markup).not.toContain(sentinelName);
+    expect(markup).not.toContain(sentinelEmail);
+    expect(markup).not.toContain(sentinelPhone);
+    expect(markup).not.toContain(sentinelLogo);
+    expect(markup).not.toContain(sentinelSite);
+    expect(markup).not.toContain('Sentinel Cove');
+    const html = await pageHtml();
+    expect(html).toContain('Confidential employer');
+    expect(html).toContain('Driver');
+    expect(html).toContain('Antigua');
+    expect(html).not.toContain('Location not provided');
+    expect(html).not.toContain('Application deadline: December 15, 2026.');
+    expect(html).toContain('Sign In to Apply');
+    expect(html).not.toContain(sentinelName);
+    expect(html).not.toContain(sentinelEmail);
+    expect(html).not.toContain(sentinelPhone);
+    expect(html).not.toContain('Sentinel Cove');
+    expect(db.job!.description).toContain('Application deadline: December 15, 2026.');
+    const metadata = await generateMetadata({ params: Promise.resolve({ id: jobId }) });
+    expect(JSON.stringify(metadata)).not.toContain(sentinelName);
+    expect(JSON.stringify(metadata)).not.toContain(sentinelEmail);
+    expect(JSON.stringify(metadata)).not.toContain('December 15, 2026');
+    expect(metadata.title).toEqual({ absolute: 'Driver at Confidential employer | JobLink' });
+    expect(db.job).toEqual(before);
+  });
+
+  it('does not allowlist the closed duplicate driver', () => {
+    expect(EMPLOYER_APPROVED_JOBS).not.toHaveProperty('f6d2745c-a2d1-496b-9ff1-be981dad3f8a');
+  });
+
+  it('excludes other vacancies at the same company', async () => {
+    db.job!.id = 'synthetic-other-vacancy';
+    expect(getEmployerApproval(companyId, db.job!.id)).toBeNull();
+    expect((await schemas()).map(schema => schema['@type'])).toEqual(['BreadcrumbList']);
+  });
+
+  it('does not carry permission to a different company', async () => {
+    db.job!.company_id = 'synthetic-other-company';
+    db.job!.company.id = db.job!.company_id;
+    expect(getEmployerApproval(db.job!.company_id, jobId)).toBeNull();
+    expect((await schemas()).map(schema => schema['@type'])).toEqual(['BreadcrumbList']);
+  });
+});
