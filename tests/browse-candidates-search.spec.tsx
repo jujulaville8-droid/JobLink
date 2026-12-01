@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({ session: vi.fn(), admin: vi.fn(), requireRole:
 vi.mock('@/lib/supabase/server', () => ({ createClient: mocks.session }));
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: mocks.admin }));
 vi.mock('@/lib/auth', () => ({ requireRole: mocks.requireRole }));
-vi.mock('@/components/CandidateFilters', () => ({ default: () => null }));
+vi.mock('@/components/CandidateSearch', () => ({ default: ({ children }: { children: ReactNode }) => <>{children}</> }));
 vi.mock('@/components/ui/info-card', () => ({ default: ({ name }: { name: string }) => <div>{name}</div> }));
 import BrowseCandidatesPage from '@/app/(dashboard)/browse-candidates/page';
 

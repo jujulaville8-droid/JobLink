@@ -597,7 +597,8 @@ body {
 @media (max-width: 40rem) {
   .onboarding-form input,
   .onboarding-form select,
-  .onboarding-form textarea {
+  .onboarding-form textarea,
+  .input-base {
     font-size: 16px;
   }
 }
