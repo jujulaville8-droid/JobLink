@@ -1,8 +1,9 @@
 "use client";
 
+import { useProgressRouter } from "@/lib/progress-router";
 import { jobCategoryFilter } from "@/lib/job-category";
 import { useId, useState } from "react";
-import { useRouter, useSearchParams, usePathname } from "next/navigation";
+import { useSearchParams, usePathname } from "next/navigation";
 import { INDUSTRIES, JOB_TYPE_LABELS, JobType } from "@/lib/types";
 
 const JOB_TYPES: { value: JobType; label: string }[] = Object.entries(
@@ -18,7 +19,7 @@ function toQuery(params: URLSearchParams): string {
 
 /** `bar`: the horizontal desktop row used on /jobs; `sidebar` (default) for /browse-jobs. */
 export default function JobFilters({ layout = "sidebar" }: { layout?: "sidebar" | "bar" }) {
-  const router = useRouter();
+  const router = useProgressRouter();
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);

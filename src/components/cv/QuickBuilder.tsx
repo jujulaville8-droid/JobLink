@@ -1,7 +1,8 @@
 "use client";
 
+import { useProgressRouter } from "@/lib/progress-router";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+;
 import MonthYearPicker from "@/components/cv/MonthYearPicker";
 
 const SKILL_SUGGESTIONS = [
@@ -15,7 +16,7 @@ interface Props {
 }
 
 export default function QuickBuilder({ onComplete, onSkip }: Props) {
-  const router = useRouter();
+  const router = useProgressRouter();
   const [step, setStep] = useState(1);
   const [saving, setSaving] = useState(false);
 

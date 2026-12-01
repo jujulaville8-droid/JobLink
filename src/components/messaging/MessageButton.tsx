@@ -1,7 +1,8 @@
 "use client";
 
+import { useProgressRouter } from "@/lib/progress-router";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+;
 
 interface MessageButtonProps {
   applicationId: string;
@@ -16,7 +17,7 @@ export default function MessageButton({
   className = "",
   variant = "outline",
 }: MessageButtonProps) {
-  const router = useRouter();
+  const router = useProgressRouter();
   const [loading, setLoading] = useState(false);
 
   async function handleClick() {

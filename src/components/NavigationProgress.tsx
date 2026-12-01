@@ -2,6 +2,7 @@
 
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { NAVIGATION_START_EVENT } from "@/lib/progress-router";
 
 const GIVE_UP_MS = 8_000;
 
@@ -9,7 +10,8 @@ const GIVE_UP_MS = 8_000;
  * A thin bar at the top that starts the moment someone taps a link or submits a
  * search, and finishes when the new page arrives. Public pages have no loading
  * screens (a streamed loading shell would turn missing jobs into 200s), so this is
- * the immediate "something is happening" signal. The new dashboard has its own bar.
+ * the immediate "something is happening" signal, on every page including the dashboard.
+ * Buttons and filters that navigate in code start it through useProgressRouter().
  */
 export default function NavigationProgress() {
   const pathname = usePathname();
@@ -36,7 +38,6 @@ export default function NavigationProgress() {
 
   useEffect(() => {
     const start = () => {
-      if (document.querySelector(".gw-shell")) return;
       clear();
       setState("loading");
       timers.current.push(window.setTimeout(() => setState("idle"), GIVE_UP_MS));
@@ -58,11 +59,14 @@ export default function NavigationProgress() {
       if (new URL(form.action, location.href).origin !== location.origin) return;
       start();
     };
-    document.addEventListener("click", onClick);
+    // Capture phase: some panels stop click propagation before it reaches the document.
+    document.addEventListener("click", onClick, true);
     document.addEventListener("submit", onSubmit);
+    window.addEventListener(NAVIGATION_START_EVENT, start);
     return () => {
-      document.removeEventListener("click", onClick);
+      document.removeEventListener("click", onClick, true);
       document.removeEventListener("submit", onSubmit);
+      window.removeEventListener(NAVIGATION_START_EVENT, start);
       clear();
     };
   }, []);

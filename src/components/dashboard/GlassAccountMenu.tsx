@@ -1,7 +1,8 @@
 'use client'
 
+import { useProgressRouter } from "@/lib/progress-router";
 import { useEffect, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
+
 import { ArrowRightLeft, Building, ChevronDown, Home, LayoutGrid, LogOut, Search, Settings, Shield, User } from 'lucide-react'
 import { useAuth } from '@/components/AuthProvider'
 
@@ -18,7 +19,7 @@ const ROLE_LABEL: Record<string, string> = { employer: 'Employer', seeker: 'Job 
  */
 export default function GlassAccountMenu({ jobsHref = "/jobs", role: serverRole, isAdmin = false }: { jobsHref?: string; role?: string; isAdmin?: boolean }) {
   const { user, userRole, isAdminUser, avatarUrl, logout, setUserRole } = useAuth()
-  const router = useRouter()
+  const router = useProgressRouter()
   const [open, setOpen] = useState(false)
   const [switchError, setSwitchError] = useState(false)
   const [switching, setSwitching] = useState<string | null>(null)

@@ -1,10 +1,11 @@
 "use client";
+import { useProgressRouter } from "@/lib/progress-router";
 import HomeHeader from "@/components/home/HomeHeader";
 
 import Link from "next/link";
 import Image from "next/image";
 import { useState, useEffect } from "react";
-import { useRouter, usePathname, useSelectedLayoutSegment } from "next/navigation";
+import { usePathname, useSelectedLayoutSegment } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import dynamic from "next/dynamic";
@@ -15,7 +16,7 @@ import UnreadBadge from "@/components/messaging/UnreadBadge";
 import { isRouteActive } from "@/lib/navigation-state";
 
 export default function Navbar() {
-  const router = useRouter();
+  const router = useProgressRouter();
   const pathname = usePathname();
   const segment = useSelectedLayoutSegment();
   const isHiringPilot = pathname === '/employers/hiring-help';

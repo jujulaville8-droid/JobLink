@@ -1,7 +1,8 @@
 'use client';
 
+import { useProgressRouter } from "@/lib/progress-router";
 import { useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+;
 import { ArrowLeft, ArrowRight, Briefcase, Users } from 'lucide-react';
 import type { ClientShortlistEntry, ShortlistProgress } from '@/lib/shortlist/ranking';
 import CandidatePanel from './CandidatePanel';
@@ -25,7 +26,7 @@ export default function MobileReview({
   entries: ClientShortlistEntry[];
   progress: ShortlistProgress;
 }) {
-  const router = useRouter();
+  const router = useProgressRouter();
   const actions = useShortlistActions();
   const [index, setIndex] = useState(0);
   const [panelOpen, setPanelOpen] = useState(false);

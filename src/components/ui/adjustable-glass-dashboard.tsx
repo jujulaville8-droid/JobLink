@@ -2,6 +2,9 @@
 
 import "./glass-workspace.css";
 
+// In-app navigation (no full page reloads) for every internal link in the workspace.
+import Link from "next/link";
+
 import {
   useEffect,
   useId,
@@ -255,7 +258,7 @@ function IconFor({ category }: { category: string }) {
 }
 
 function Row({ href, className, children }: { href?: string; className: string; children: ReactNode }) {
-  return href ? <a className={`${className} gw-row-link`} href={href}>{children}</a> : <div className={className}>{children}</div>;
+  return href ? <Link className={`${className} gw-row-link`} href={href}>{children}</Link> : <div className={className}>{children}</div>;
 }
 
 export default function GlassWorkspace({
@@ -523,11 +526,11 @@ export default function GlassWorkspace({
           {section.links.map((link) => {
             const Icon = link.icon ?? ArrowRight;
             return (
-              <a key={`${section.title}-${link.href}`} className="gw-side-link" href={link.href}>
+              <Link key={`${section.title}-${link.href}`} className="gw-side-link" href={link.href}>
                 <Icon size={17} strokeWidth={1.7} aria-hidden="true" />
                 <span>{link.label}</span>
                 {!!link.badge && <b className="gw-side-badge">{link.badge > 99 ? "99+" : link.badge}</b>}
-              </a>
+              </Link>
             );
           })}
         </div>
@@ -759,7 +762,7 @@ export default function GlassWorkspace({
               <span className="gw-goal-icon">
                 <Target size={18} aria-hidden="true" />
               </span>
-              <strong>{g.href ? <a href={g.href}>{g.name}</a> : g.name}</strong>
+              <strong>{g.href ? <Link href={g.href}>{g.name}</Link> : g.name}</strong>
               <span>{g.note ?? `${Math.round(goalProgress(g))}%`}</span>
             </div>
             <div
@@ -843,7 +846,7 @@ export default function GlassWorkspace({
               <Menu size={19} aria-hidden="true" />
             </button>
           )}
-          <a
+          <Link
             className="gw-brand"
             href={brandHref ?? "#"}
             onClick={(e) => {
@@ -858,7 +861,7 @@ export default function GlassWorkspace({
             <strong>{brand}</strong>
             <span className="gw-brand-divider" />
             <span className="gw-personal">{L.workspace}</span>
-          </a>
+          </Link>
           <div className="gw-toolbar">
             {showGlassControls && <button
               type="button"
@@ -993,9 +996,9 @@ export default function GlassWorkspace({
                             )}
                           </div>
                           {account.href ? (
-                            <a href={account.href} aria-label={`Open ${account.name}`}>
+                            <Link href={account.href} aria-label={`Open ${account.name}`}>
                               <ArrowUpRight size={20} aria-hidden="true" />
-                            </a>
+                            </Link>
                           ) : (
                             <button
                               type="button"
@@ -1239,7 +1242,7 @@ export default function GlassWorkspace({
               <ul className="gw-notice-list">
                 {notifications.map((item) => (
                   <li key={item.id}>
-                    {item.href ? <a href={item.href}><strong>{item.title}</strong>{item.detail && <span>{item.detail}</span>}</a>
+                    {item.href ? <Link href={item.href}><strong>{item.title}</strong>{item.detail && <span>{item.detail}</span>}</Link>
                       : <><strong>{item.title}</strong>{item.detail && <span>{item.detail}</span>}</>}
                   </li>
                 ))}

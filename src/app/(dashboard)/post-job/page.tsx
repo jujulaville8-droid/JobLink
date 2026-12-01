@@ -1,5 +1,6 @@
 'use client';
 
+import ConfettiBurst from '@/components/ConfettiBurst';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -174,7 +175,7 @@ export default function PostJobPage() {
   }
   if (loading) return <p role="status" className="py-20 text-center">Loading listing…</p>;
   if (loadError) return <div className="mx-auto max-w-2xl py-12"><p role="alert">{loadError}</p><button className={`${buttonClass} mt-6`} onClick={() => { setLoadError(''); setLoading(true); setAttempt(v => v + 1); }}>Try again</button></div>;
-  if (result) return <div className="mx-auto max-w-2xl px-4 py-12"><p className="text-sm font-semibold text-primary">{result.status === 'pending_approval' ? 'Pending review' : 'Active'}</p><h1 className="mt-4 font-display text-4xl font-semibold tracking-tight">{editing ? 'Listing updated' : 'Job submitted successfully'}</h1><p className="mt-5 text-text-light">{result.status === 'pending_approval' ? 'Your job is in review. Usually reviewed within one business day. You will get an email when it goes live.' : 'Your changes are saved and your listing is live.'}</p><section className="my-8 rounded-2xl border border-border bg-white p-6"><h2 className="font-display text-xl font-semibold">Job performance</h2><p className="mt-3 font-semibold">{form.title}</p><p className="text-text-light">{form.location} · {JOB_TYPE_LABELS[form.job_type]}</p><p className="mt-5 text-text-light">Your job performance will appear here.</p></section><Link href="/my-listings" className={buttonClass}>Go to my listings</Link></div>;
+  if (result) return <div className="mx-auto max-w-2xl px-4 py-12">{!editing && <ConfettiBurst />}<p className="text-sm font-semibold text-primary">{result.status === 'pending_approval' ? 'Pending review' : 'Active'}</p><h1 className="mt-4 font-display text-4xl font-semibold tracking-tight">{editing ? 'Listing updated' : 'Job submitted successfully'}</h1><p className="mt-5 text-text-light">{result.status === 'pending_approval' ? 'Your job is in review. Usually reviewed within one business day. You will get an email when it goes live.' : 'Your changes are saved and your listing is live.'}</p><section className="my-8 rounded-2xl border border-border bg-white p-6"><h2 className="font-display text-xl font-semibold">Job performance</h2><p className="mt-3 font-semibold">{form.title}</p><p className="text-text-light">{form.location} · {JOB_TYPE_LABELS[form.job_type]}</p><p className="mt-5 text-text-light">Your job performance will appear here.</p></section><Link href="/my-listings" className={buttonClass}>Go to my listings</Link></div>;
 
   const backDisabled = step === 0 || busy || drafting;
   const primaryDisabled = busy || drafting;
