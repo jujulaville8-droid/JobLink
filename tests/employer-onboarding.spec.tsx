@@ -12,6 +12,10 @@ const api = vi.hoisted(() => ({
   count: vi.fn(),
 }));
 // Exercise form behavior without Happy DOM's canceled animation promises.
+// Signup goes through POST /api/auth/signup (geo gate); see tests/helpers/signup-api.ts.
+vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ auth: { signUp: api.signup } }) }));
+vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => ({ rpc: async () => ({ error: null }) }) }));
+import { signupApiFetch } from './helpers/signup-api';
 vi.mock('motion/react', () => ({ motion: {
   div: ({ children, ...props }: ComponentProps<'div'> & Record<string, unknown>) => {
     for (const key of ['variants', 'initial', 'animate', 'transition']) delete props[key];
@@ -44,6 +48,7 @@ vi.mock('@/lib/supabase/client', () => ({
 }));
 
 beforeEach(() => {
+  vi.stubGlobal("fetch", signupApiFetch());
   vi.resetAllMocks();
   api.role = 'employer';
   api.editId = null;

@@ -44,7 +44,9 @@ class Query implements PromiseLike<unknown> {
     return Promise.resolve(this.run()).then(ok, fail)
   }
 }
-const admin = { from: (table: keyof typeof db) => new Query(table) }
+// The callback records a new Google account's signup country (geo gate) through an RPC.
+const rpcCalls: { name: string; args: unknown }[] = []
+const admin = { from: (table: keyof typeof db) => new Query(table), rpc: async (name: string, args: unknown) => { rpcCalls.push({ name, args }); return { error: null } } }
 
 vi.mock('next/server', async original => ({ ...await original<typeof import('next/server')>(), after: () => {} }))
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => admin }))
@@ -86,6 +88,7 @@ describe('Google sign-in from employer login', () => {
     expect(row().role).toBe('employer')
     expect(row().email_verified).toBe(true)
     expect(boundary.updateUser).toHaveBeenCalledWith({ data: { role: 'employer' } })
+    expect(rpcCalls.at(-1)).toEqual({ name: 'capture_geo_signup_country', args: expect.objectContaining({ p_user_id: row().id }) })
   })
 
   it('keeps the claim destination for a brand-new Google employer', async () => {

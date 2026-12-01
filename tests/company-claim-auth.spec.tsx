@@ -9,6 +9,10 @@ import { claimReturnTo, onboardingReturnTo, safeAuthReturnTo, withReturnTo } fro
 import PrivacyAwareAnalytics, { isSensitiveUrl } from '@/components/PrivacyAwareAnalytics'
 const destination = `/claim/${'T'.repeat(43)}`
 const api = vi.hoisted(() => ({ params: '', verified: false, signUp: vi.fn(), signInWithPassword: vi.fn(), signInWithOAuth: vi.fn(), getUser: vi.fn(), verifyOtp: vi.fn(), updateUser: vi.fn(), resend: vi.fn() }))
+// Signup goes through POST /api/auth/signup (geo gate); see tests/helpers/signup-api.ts.
+vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ auth: { signUp: api.signUp } }) }));
+vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => ({ rpc: async () => ({ error: null }) }) }));
+import { signupApiFetch } from './helpers/signup-api';
 vi.mock('next/navigation', () => {
   const cache = new Map<string, URLSearchParams>()
   return { useSearchParams: () => { if (!cache.has(api.params)) cache.set(api.params, new URLSearchParams(api.params)); return cache.get(api.params)! }, usePathname: () => '/signup' }
@@ -16,6 +20,7 @@ vi.mock('next/navigation', () => {
 vi.mock('@/components/AuthProvider', () => ({ useAuth: () => ({ isAuthenticated: api.verified, isEmailVerified: api.verified, isLoading: false }) }))
 vi.mock('@/lib/supabase/client', () => ({ createClient: () => ({ auth: { ...api, getSession: async () => ({ data: { session: {} } }) }, from: () => ({ select: () => ({ eq: () => ({ single: async () => ({ data: { role: 'employer', email_verified: true } }) }) }) }) }) }))
 beforeEach(() => {
+  vi.stubGlobal("fetch", signupApiFetch());
   api.params = `role=employer&returnTo=${encodeURIComponent(destination)}`
   api.verified = false
   api.signUp.mockResolvedValue({ data: { user: { id: 'employer', identities: [{}] } }, error: null })
