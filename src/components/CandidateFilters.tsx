@@ -1,9 +1,10 @@
 "use client";
 
+import { useProgressRouter } from "@/lib/progress-router";
 import { useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 export default function CandidateFilters() {
-  const router = useRouter();
+  const router = useProgressRouter();
   const searchParams = useSearchParams();
   const [open, setOpen] = useState(false);
 

@@ -1,7 +1,8 @@
 "use client";
 
+import { useProgressRouter } from "@/lib/progress-router";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+;
 import { useEffect } from "react";
 
 // The /jobs split view keeps the selected listing in the URL (?job=<id>), so
@@ -51,7 +52,7 @@ export function SelectJobLink({
   ariaLabel: string;
   children: React.ReactNode;
 }) {
-  const router = useRouter();
+  const router = useProgressRouter();
   return (
     <Link
       href={`/jobs/${jobId}`}
@@ -81,7 +82,7 @@ export function SelectJobLink({
 
 /** Always return to the results URL, including after desktop reselection or a deep link. */
 export function BackToResults({ href }: { href: string }) {
-  const router = useRouter();
+  const router = useProgressRouter();
   return (
     <Link
       href={href}

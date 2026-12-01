@@ -1,8 +1,9 @@
 'use client'
 
+import { useProgressRouter } from "@/lib/progress-router";
 import Link from 'next/link'
 import { AVAILABILITY_OPTIONS } from '@/lib/seeker-details'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
 import { useRef, useState, type FormEvent } from 'react'
 import { ArrowLeft, ArrowRight, BriefcaseBusiness, Building2, CalendarDays, Check, ChevronDown, ChevronRight, FileText, Search, SlidersHorizontal } from 'lucide-react'
 import {
@@ -114,7 +115,7 @@ export default function ApplicationsWorkspace(props: WorkspaceProps) {
 }
 
 function ApplicationsWorkspaceContent({ jobId, initialDates }: WorkspaceProps) {
-  const router = useRouter()
+  const router = useProgressRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const [defaults] = useState(() => initialDates ?? defaultApplicationDates())

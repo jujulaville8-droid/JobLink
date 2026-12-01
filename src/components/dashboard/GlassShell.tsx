@@ -56,7 +56,7 @@ export function activeHref(pathname: string, sections: ShellSection[]): string |
 export default function GlassShell({ sections, workspace, tabs = [], action, jobsHref, role, isAdmin, children }: { sections: ShellSection[]; workspace: string; tabs?: ShellTab[]; action?: DashboardLink; jobsHref?: string; role?: string; isAdmin?: boolean; children: ReactNode }) {
   const ActionIcon = action ? ICONS[action.icon] ?? Search : null
   const pathname = usePathname()
-  const { isPending, pendingHref, beginNavigation, prefetch } = useNavigationFeedback()
+  const { isPending, beginNavigation, prefetch } = useNavigationFeedback()
   const [menuOpen, setMenuOpen] = useState(false)
   const drawerRef = useRef<HTMLDialogElement>(null)
   const drawerId = useId()
@@ -122,7 +122,6 @@ export default function GlassShell({ sections, workspace, tabs = [], action, job
     <div className="gw-shell">
       <div className="gw-shell-wash" aria-hidden="true" />
       {/* A thin bar the moment a link is clicked, until the next page shows. */}
-      <div className="gw-progress" data-active={pendingHref ? true : undefined} aria-hidden="true" />
       <div className="gw-root gw-chrome gw-chrome-top" data-theme="light" style={chrome}>
         <header className="gw-topbar gw-glass">
           <button type="button" className="gw-icon-button gw-menu-button" aria-label="Open menu" aria-expanded={menuOpen} aria-controls={drawerId} aria-haspopup="dialog" onClick={() => { drawerRef.current?.showModal(); setMenuOpen(true) }}>

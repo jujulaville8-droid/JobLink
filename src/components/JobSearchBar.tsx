@@ -1,6 +1,7 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useProgressRouter } from "@/lib/progress-router";
+import { useSearchParams } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 
 export default function JobSearchBar(props: { defaultValue?: string; defaultLocation?: string; basePath?: "/jobs" | "/browse-jobs" }) {
@@ -9,7 +10,7 @@ export default function JobSearchBar(props: { defaultValue?: string; defaultLoca
 }
 
 function SearchFields({ defaultValue, defaultLocation, basePath = "/jobs" }: { defaultValue?: string; defaultLocation?: string; basePath?: "/jobs" | "/browse-jobs" }) {
-  const router = useRouter();
+  const router = useProgressRouter();
   const [pending, startTransition] = useTransition();
   const searchParams = useSearchParams();
   const [query, setQuery] = useState(searchParams.get("q") ?? defaultValue ?? "");

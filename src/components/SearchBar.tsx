@@ -1,10 +1,11 @@
 "use client";
 
+import { useProgressRouter } from "@/lib/progress-router";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+;
 
 export default function SearchBar({ targetPath = "/jobs" }: { targetPath?: string }) {
-  const router = useRouter();
+  const router = useProgressRouter();
   const [keyword, setKeyword] = useState("");
 
   const handleSubmit = (e: React.FormEvent) => {

@@ -1,11 +1,12 @@
 'use client';
 
+import { useProgressRouter } from "@/lib/progress-router";
 import { useTransition, type ReactNode, type FormEvent } from 'react';
-import { useRouter } from 'next/navigation';
+;
 
 /** GET remains usable without JS; transitions announce and display pending data. */
 export default function AnalyticsFilters({ children, className }: { children: ReactNode; className: string }) {
-  const router = useRouter();
+  const router = useProgressRouter();
   const [pending, startTransition] = useTransition();
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
