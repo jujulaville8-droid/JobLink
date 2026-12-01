@@ -1,5 +1,6 @@
 "use client";
 
+import BadgeBoundary from "@/components/BadgeBoundary";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { getActiveHref, isRouteActive } from "@/lib/navigation-state";
@@ -156,7 +157,7 @@ export default function SidebarNav({ links, applicationLinks }: { links: NavLink
                 className="dashboard-nav-spinner shrink-0"
               />
             )}
-            {link.badge}
+            {link.badge && <BadgeBoundary>{link.badge}</BadgeBoundary>}
           </Link>
         );
       })}
