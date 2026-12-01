@@ -121,6 +121,7 @@ vi.mock('@/lib/applicant-notifications', async importOriginal => ({ ...await imp
 
 import { POST } from '@/app/api/jobs/apply/route'
 import { SCREENING_NOTICE_VERSION } from '@/lib/employer-screening/notice'
+import { geoGatePaymentUrl } from '@/lib/geo-gate'
 
 const flushAfter = async () => { for (const callback of state.afterCallbacks.splice(0)) await callback() }
 const apply = async (extra: Record<string, unknown> = {}, runAfter = true) => {
@@ -369,7 +370,7 @@ it('returns the geographic gate notice when the database backstop rejects an ins
   state.insertError = { code: '42501', message: 'GEO_GATE_PAYMENT_REQUIRED' }
   const response = await apply()
   expect(response.status).toBe(403)
-  expect(await response.json()).toMatchObject({ code: 'GEO_GATE_PAYMENT_REQUIRED', payment_url: null })
+  expect(await response.json()).toMatchObject({ code: 'GEO_GATE_PAYMENT_REQUIRED', payment_url: geoGatePaymentUrl('11111111-1111-4111-8111-111111111111') })
   expect(state.inserts).toHaveLength(0)
   expect(state.email).not.toHaveBeenCalled()
   expect(state.notify).not.toHaveBeenCalled()

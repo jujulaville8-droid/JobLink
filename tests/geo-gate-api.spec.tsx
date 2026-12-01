@@ -16,12 +16,13 @@ vi.mock('@/lib/employer-screening/application', () => ({ applicationDependencies
 vi.mock('@/lib/verification/server', () => ({ verificationEnabled: () => true }))
 vi.mock('@/lib/verification/sharing', () => ({ recordShare: vi.fn() }))
 import { POST } from '@/app/api/jobs/apply/route'
+import { geoGatePaymentUrl } from '@/lib/geo-gate'
 const request = () => new NextRequest('https://joblinkantigua.com/api/jobs/apply', { method: 'POST', body: JSON.stringify({ job_id: 'job' }) })
 beforeEach(() => { state.profile = { id: 'profile', signup_country: 'PK' }; state.tables = [] })
 it('rejects before any application or screening side effects', async () => {
   const response = await POST(request())
   expect(response.status).toBe(403)
-  expect(await response.json()).toMatchObject({ code: 'GEO_GATE_PAYMENT_REQUIRED', payment_url: null, verification_url: '/verification' })
+  expect(await response.json()).toMatchObject({ code: 'GEO_GATE_PAYMENT_REQUIRED', payment_url: geoGatePaymentUrl('seeker'), verification_url: '/verification' })
   expect(state.tables).toEqual(['users', 'seeker_profiles'])
 })
 it.each([
