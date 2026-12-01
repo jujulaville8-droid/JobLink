@@ -364,3 +364,13 @@ it('contains deferred notifier errors without logging private details or retryin
   expect(state.notify).toHaveBeenCalledOnce()
   expect(vi.mocked(console.warn).mock.calls.flat().join(' ')).not.toContain('private-cv-folder')
 })
+
+it('returns the geographic gate notice when the database backstop rejects an insert', async () => {
+  state.insertError = { code: '42501', message: 'GEO_GATE_PAYMENT_REQUIRED' }
+  const response = await apply()
+  expect(response.status).toBe(403)
+  expect(await response.json()).toMatchObject({ code: 'GEO_GATE_PAYMENT_REQUIRED', payment_url: null })
+  expect(state.inserts).toHaveLength(0)
+  expect(state.email).not.toHaveBeenCalled()
+  expect(state.notify).not.toHaveBeenCalled()
+})

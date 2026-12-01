@@ -22,7 +22,7 @@ export function screeningRubricApprovalEnabled(env: Record<string, string | unde
     'EMPLOYER_SCREENING_PRIVACY_APPROVED'].every(key => env[key] === 'true')
 }
 export class ScreeningSubmissionError extends Error {
-  constructor(readonly duplicate = false) { super(duplicate ? 'Application already exists' : 'Application submission unavailable') }
+  constructor(readonly duplicate = false, readonly geoGateRequired = false) { super(duplicate ? 'Application already exists' : 'Application submission unavailable') }
 }
 const resultSchema = z.object({
   application: z.object({ id: z.uuid(), job_id: z.uuid(), seeker_id: z.uuid(), status: z.literal('applied') }).passthrough(),
@@ -60,8 +60,8 @@ export async function submitScreeningApplication(input: {
     p_attachment: captured?.attachment ?? null,
   })
   if (response.error) {
-    const error = response.error as { code?: unknown }
-    throw new ScreeningSubmissionError(error.code === '23505')
+    const error = response.error as { code?: unknown; message?: string }
+    throw new ScreeningSubmissionError(error.code === '23505', error.message?.includes('GEO_GATE_PAYMENT_REQUIRED'))
   }
   const saved = resultSchema.parse(response.data)
   if (saved.application.id !== applicationId || saved.application.job_id !== input.jobId || saved.application.seeker_id !== input.seekerId) {

@@ -1,3 +1,4 @@
+import { handleGeoGateStripeEvent } from '@/lib/geo-gate-payment'
 import { NextRequest, NextResponse } from 'next/server'
 import { getStripe } from '@/lib/stripe'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -118,6 +119,12 @@ export async function POST(req: NextRequest) {
   }
 
   const supabase = createAdminClient()
+
+  try {
+    if (await handleGeoGateStripeEvent(stripe, supabase, event)) return NextResponse.json({ received: true })
+  } catch {
+    return NextResponse.json({ error: 'Activation payment reconciliation unavailable' }, { status: 503 })
+  }
 
   // Resume orders have their own atomic event/receipt/order transaction. Never
   // enter the employer entitlement flow or claim the legacy event first.

@@ -118,6 +118,12 @@ describe('default-off atomic application integration', () => {
     await expect(submitScreeningApplication(input, deps)).rejects.toThrow()
     expect(rpc).toHaveBeenCalledTimes(2)
   })
+  it('preserves a geographic rejection from the database backstop', async () => {
+    const { deps, rpc } = dependencies()
+    rpc.mockImplementation(async (name: string) => name === 'employer_screening_configuration' ? { data: { enabled: true }, error: null }
+      : { data: null, error: { code: '42501', message: 'GEO_GATE_PAYMENT_REQUIRED' } })
+    await expect(submitScreeningApplication(input, deps)).rejects.toMatchObject({ geoGateRequired: true, duplicate: false })
+  })
   it('recognizes only a known duplicate as duplicate and exposes no database private message', async () => {
     const { deps, rpc } = dependencies()
     rpc.mockImplementation(async (name: string) => name === 'employer_screening_configuration' ? { data: { enabled: true }, error: null }

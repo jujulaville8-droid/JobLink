@@ -1,3 +1,4 @@
+import { captureSignupCountry } from '@/lib/geo-gate-server'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { withReturnTo } from '@/lib/claim-links'
@@ -63,6 +64,11 @@ export async function GET(request: NextRequest) {
       // the role it asked for. Seeker sign-in never reaches this.
       if (signupRole === 'employer' && await promoteNewOAuthEmployer(admin, user)) {
         console.log('[auth-callback] New Google account set to employer', { userId: user.id })
+      }
+
+      if (user.app_metadata?.provider === 'google') {
+        try { await captureSignupCountry(admin, user.id, request.headers) }
+        catch { return NextResponse.redirect(`${origin}/login?error=auth`) }
       }
 
       const synced = await syncAccountVerification(admin, user, userRole)

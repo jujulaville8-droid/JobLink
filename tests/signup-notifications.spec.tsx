@@ -68,7 +68,7 @@ beforeEach(() => {
   databaseFailure = false
   row = { id: userId, role: 'seeker', email_verified: false, is_admin: false, is_banned: false, created_at: '2026-10-13T10:00:00Z' }
   boundary.user = { id: userId, aud: 'authenticated', email: 'SYNTHETIC_PRIVATE@example.test', created_at: '2026-10-13T10:00:00Z', email_confirmed_at: '2026-10-13T10:05:00Z', app_metadata: { provider: 'email' }, user_metadata: { role: 'seeker', name: 'PRIVATE_NAME_MUST_NOT_LEAVE' } } as User
-  boundary.admin = { from: (table: string) => new Query(table) }
+  boundary.admin = { from: (table: string) => new Query(table), rpc: vi.fn().mockResolvedValue({ error: null }) }
   vi.stubEnv('VERCEL_ENV', 'production')
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://synthetic.example.invalid')
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'SYNTHETIC_NOT_A_KEY')
