@@ -80,13 +80,41 @@ export default function HomePage({
           cr={1.5}
         />
         <div className="home-hero-art">
-          <Image
-            src="/images/home/hero-collage.png"
-            alt="Local professionals in hospitality, skilled trades and food service, with an Antigua harbour view"
-            fill
-            priority
-            sizes="(max-width: 700px) 100vw, 55vw"
-          />
+          <div className="home-hero-art-main">
+            <Image
+              src="/images/home/hero-front-desk.jpg"
+              alt="A front desk professional at work in Antigua"
+              fill
+              priority
+              sizes="(max-width: 700px) 100vw, 30vw"
+            />
+          </div>
+          <div className="home-hero-art-side">
+            <div className="home-hero-art-cell">
+              <Image
+                src="/images/home/hero-linesman.jpg"
+                alt=""
+                fill
+                sizes="(max-width: 700px) 50vw, 25vw"
+              />
+            </div>
+            <div className="home-hero-art-cell">
+              <Image
+                src="/images/home/hero-chef.jpg"
+                alt=""
+                fill
+                sizes="(max-width: 700px) 50vw, 25vw"
+              />
+            </div>
+            <div className="home-hero-art-cell">
+              <Image
+                src="/images/home/hero-harbour.jpg"
+                alt=""
+                fill
+                sizes="(max-width: 700px) 50vw, 25vw"
+              />
+            </div>
+          </div>
         </div>
         <div className="home-hero-copy">
           <p className="home-eyebrow">Opportunity, close to home</p>

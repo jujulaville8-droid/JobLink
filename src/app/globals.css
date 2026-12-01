@@ -46,10 +46,11 @@
   --motion-fast: 120ms;
   --motion-page: 180ms;
   --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  /* One sans everywhere. The display family used to be a single-weight serif, which
-     made every `font-bold font-display` heading a synthetic bold. Module CSS files
-     that read --font-heading directly now resolve to the body family too. */
-  --font-heading: var(--font-body);
+  /* Headings use Fraunces, loaded in layout.tsx as --font-heading with real
+     500/600/700 weights (the old single-weight serif forced synthetic bold).
+     --font-heading is intentionally not redefined here: the next/font variable
+     class on <body> supplies it, and module CSS files that read --font-heading
+     directly resolve to Fraunces. */
 }
 
 
