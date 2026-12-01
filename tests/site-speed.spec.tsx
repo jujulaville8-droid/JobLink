@@ -2,6 +2,7 @@ import { readFileSync, statSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import SmallLogo, { isOptimizableLogo } from '@/components/SmallLogo'
+import { DotPattern } from '@/components/magicui/dot-pattern'
 import TesterBanner, { TESTER_BANNER_DISMISSED_KEY, testerBannerScript } from '@/components/TesterBanner'
 
 describe('site speed', () => {
@@ -9,6 +10,12 @@ describe('site speed', () => {
     expect(readFileSync('src/components/SupportButton.tsx', 'utf8')).not.toMatch(/from ['"]@\/lib\/support['"]/)
     expect(readFileSync('src/components/ui/dropdown-menu.tsx', 'utf8')).not.toContain('framer-motion')
     expect(readFileSync('src/components/Navbar.tsx', 'utf8')).not.toMatch(/import \{ FloatingNav \}/)
+  })
+
+  it('draws the still home dot background as one SVG pattern, not one animated circle per dot', () => {
+    const html = renderToStaticMarkup(<DotPattern width={24} height={24} cx={1.5} cy={1.5} cr={1.5} />)
+    expect(html).toContain('<pattern')
+    expect(html.match(/<circle/g)).toHaveLength(1)
   })
 
   it('ships a small logo icon, not the 2000px original', () => {
