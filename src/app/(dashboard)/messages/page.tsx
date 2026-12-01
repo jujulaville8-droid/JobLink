@@ -86,7 +86,7 @@ export default function MessagesPage() {
 
     const supabase = createClient();
     const channel = supabase
-      .channel("inbox-realtime")
+      .channel(`inbox-realtime:${crypto.randomUUID()}`)
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "messages" },

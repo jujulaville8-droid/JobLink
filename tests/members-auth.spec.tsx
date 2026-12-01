@@ -5,6 +5,10 @@ import AuthRedirect from '@/components/AuthRedirect';
 import VerifyConfirmPage from '@/app/auth/verify-confirm/page';
 
 const api = vi.hoisted(() => ({ params: 'role=employer&returnTo=%2Fmembers', verified: false, signup: vi.fn(), oauth: vi.fn(), getUser: vi.fn() }));
+// Signup goes through POST /api/auth/signup (geo gate); see tests/helpers/signup-api.ts.
+vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ auth: { signUp: api.signup } }) }));
+vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => ({ rpc: async () => ({ error: null }) }) }));
+import { signupApiFetch } from './helpers/signup-api';
 vi.mock('next/navigation', () => {
   const cache = new Map<string, URLSearchParams>();
   return { useSearchParams: () => { if (!cache.has(api.params)) cache.set(api.params, new URLSearchParams(api.params)); return cache.get(api.params)!; }, usePathname: () => '/signup' };
@@ -12,6 +16,7 @@ vi.mock('next/navigation', () => {
 vi.mock('@/components/AuthProvider', () => ({ useAuth: () => ({ isAuthenticated: api.verified, isEmailVerified: api.verified, isLoading: false }) }));
 vi.mock('@/lib/supabase/client', () => ({ createClient: () => ({ auth: { signUp: api.signup, signInWithOAuth: api.oauth, getUser: api.getUser, getSession: async () => ({ data: { session: { user: { id: 'e' } } } }) } }) }));
 beforeEach(() => {
+  vi.stubGlobal("fetch", signupApiFetch());
   api.params = 'role=employer&returnTo=%2Fmembers';
   api.verified = false;
   api.signup.mockResolvedValue({ data: { user: { id: 'e', identities: [{}] }, session: null }, error: null });

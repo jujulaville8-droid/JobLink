@@ -15,6 +15,7 @@ import type { DashboardLink } from '@/lib/dashboard-nav'
 import { isRouteActive } from '@/lib/navigation-state'
 import applicationStyles from '@/components/admin-applications/AdminApplicationsShell.module.css'
 import GlassAccountMenu from './GlassAccountMenu'
+import BadgeBoundary from '@/components/BadgeBoundary'
 import { glassTheme } from './glass-theme'
 
 const ICONS: Record<string, LucideIcon> = {
@@ -99,7 +100,7 @@ export default function GlassShell({ sections, workspace, tabs = [], action, job
               >
                 <Icon size={17} strokeWidth={1.7} aria-hidden="true" />
                 <span>{link.label}</span>
-                {link.badge && (!drawer || menuOpen) && <span className="gw-side-badge-slot">{link.badge}</span>}
+                {link.badge && (!drawer || menuOpen) && <span className="gw-side-badge-slot"><BadgeBoundary>{link.badge}</BadgeBoundary></span>}
               </Link>
             )
           })}

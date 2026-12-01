@@ -129,7 +129,7 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
 
     const supabase = createClient();
     const channel = supabase
-      .channel(`messages:${conversationId}`)
+      .channel(`messages:${conversationId}:${crypto.randomUUID()}`)
       .on(
         "postgres_changes",
         {

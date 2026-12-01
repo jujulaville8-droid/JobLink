@@ -30,10 +30,12 @@ export default function PendingApprovalsBadge() {
     // Poll every 30s
     const interval = setInterval(fetchCount, 30000);
 
-    // Listen for realtime inserts on job_listings
+    // Listen for realtime changes on job_listings. The badge can be mounted twice
+    // (desktop sidebar + phone menu); a shared channel name made the second
+    // subscribe throw and crashed the page, so each instance gets its own.
     const supabase = createClient();
     const channel = supabase
-      .channel("pending-approvals-badge")
+      .channel(`pending-approvals-badge:${crypto.randomUUID()}`)
       .on(
         "postgres_changes",
         {
