@@ -75,6 +75,49 @@ export function DotPattern({
 }: DotPatternProps) {
   const id = useId()
   const containerRef = useRef<SVGSVGElement>(null)
+  if (!glow) return <StaticDotPattern id={id} width={width} height={height} x={x} y={y} cx={cx} cy={cy} cr={cr} className={className} {...props} />
+  return <GlowDotPattern id={id} containerRef={containerRef} width={width} height={height} x={x} y={y} cx={cx} cy={cy} cr={cr} className={className} {...props} />
+}
+
+/**
+ * Without the glow there is nothing to animate, so one repeating SVG pattern
+ * draws the same dots: no per-dot elements, no measuring, no motion work.
+ * (The home hero used ~1,900 animated circles for a still background.)
+ */
+function StaticDotPattern({ id, width, height, x, y, cx, cy, cr, className, ...props }: { id: string; width: number; height: number; x: number; y: number; cx: number; cy: number; cr: number; className?: string } & React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      aria-hidden="true"
+      className={cn(
+        "pointer-events-none absolute inset-0 h-full w-full text-neutral-400/80",
+        className
+      )}
+      {...props}
+    >
+      <defs>
+        <pattern id={`${id}-dots`} width={width} height={height} patternUnits="userSpaceOnUse" x={x} y={y}>
+          <circle cx={cx} cy={cy} r={cr} fill="currentColor" />
+        </pattern>
+      </defs>
+      <rect width="100%" height="100%" fill={`url(#${id}-dots)`} />
+    </svg>
+  )
+}
+
+function GlowDotPattern({
+  id,
+  containerRef,
+  width,
+  height,
+  x,
+  y,
+  cx,
+  cy,
+  cr,
+  className,
+  ...props
+}: { id: string; containerRef: React.RefObject<SVGSVGElement | null>; width: number; height: number; x: number; y: number; cx: number; cy: number; cr: number; className?: string } & React.SVGProps<SVGSVGElement>) {
+  const glow = true
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 })
 
   useEffect(() => {
@@ -88,7 +131,7 @@ export function DotPattern({
     updateDimensions()
     window.addEventListener("resize", updateDimensions)
     return () => window.removeEventListener("resize", updateDimensions)
-  }, [])
+  }, [containerRef])
 
   // Math.random() during render is impure: it produces a different value on
   // every pass and a different one on the server than the client. A cheap

@@ -627,3 +627,17 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-up, .animate-fade-in, .animate-slide-in-left, .animate-scale-in { animation: none; transform: none; opacity: 1; }
 }
+
+/* Site header account menu: a short fade and drop, no animation library. */
+.dropdown-menu-enter { animation: dropdown-menu-in 150ms ease-out; }
+@keyframes dropdown-menu-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .dropdown-menu-enter { animation: none; } }
+
+/* The tester banner is in the server HTML; a head script marks it dismissed before paint. */
+html[data-tester-dismissed] [data-tester-banner] { display: none; }
+
+/* Site-wide navigation progress bar (see NavigationProgress). Transform-only animation. */
+.nav-progress { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 100; pointer-events: none; background: linear-gradient(90deg, #0d7377, #14919b); transform-origin: 0 50%; transform: scaleX(0); animation: nav-progress-run 8s cubic-bezier(.1, .7, .2, 1) forwards; }
+.nav-progress[data-state="done"] { animation: none; transform: scaleX(1); opacity: 0; transition: transform 150ms ease-out, opacity 200ms ease 120ms; }
+@keyframes nav-progress-run { 0% { transform: scaleX(0); } 10% { transform: scaleX(.35); } 100% { transform: scaleX(.92); } }
+@media (prefers-reduced-motion: reduce) { .nav-progress { animation: none; transform: scaleX(.6); } }

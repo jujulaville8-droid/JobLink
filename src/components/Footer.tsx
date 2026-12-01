@@ -36,8 +36,8 @@ export default function Footer() {
               <Image
                 src="/company-logo.png"
                 alt="JobLink"
-                width={400}
-                height={400}
+                width={160}
+                height={160}
                 className="h-40 w-auto brightness-0 invert -my-4"
               />
             </Link>

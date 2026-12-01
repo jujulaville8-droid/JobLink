@@ -7,7 +7,9 @@ import { useState, useEffect } from "react";
 import { useRouter, usePathname, useSelectedLayoutSegment } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
-import { FloatingNav } from "@/components/ui/floating-navbar";
+import dynamic from "next/dynamic";
+// Only the home page shows the floating nav; load it (and its animation library) there alone.
+const FloatingNav = dynamic(() => import("@/components/ui/floating-navbar").then((m) => m.FloatingNav), { ssr: false });
 import { LayoutGrid, User, Users, Settings, LogOut, Search, Info, Building, Compass, Shield, ArrowRightLeft } from "lucide-react";
 import UnreadBadge from "@/components/messaging/UnreadBadge";
 import { isRouteActive } from "@/lib/navigation-state";

@@ -106,6 +106,9 @@ it('prevents simultaneous submissions and requires consent', async () => {
   expect(send).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('checkbox')); submit()
   fireEvent.submit(screen.getByRole('button', { name: /Sending/ }).closest('form')!)
+  // The form's schema loads on demand, so the request goes out a tick later; still only once.
+  await waitFor(() => expect(send).toHaveBeenCalledOnce())
+  fireEvent.submit(screen.getByRole('button', { name: /Sending/ }).closest('form')!)
   expect(send).toHaveBeenCalledOnce()
   expect((screen.getByRole('button', { name: /Sending/ }) as HTMLButtonElement).disabled).toBe(true)
   resolve(Response.json({ success: true, reference: JSON.parse(send.mock.calls[0][1].body).id }))
