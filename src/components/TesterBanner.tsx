@@ -1,45 +1,34 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { X } from "lucide-react";
 
-const DISMISSED_KEY = "jl-tester-banner-dismissed-v1";
+export const TESTER_BANNER_DISMISSED_KEY = "jl-tester-banner-dismissed-v1";
 
-function subscribe(onChange: () => void) {
-  window.addEventListener("storage", onChange);
-  return () => window.removeEventListener("storage", onChange);
-}
-
-function isDismissed() {
-  try {
-    return window.localStorage.getItem(DISMISSED_KEY) === "true";
-  } catch {
-    return false;
-  }
-}
-
-// Keep the banner hidden until the browser can check the saved preference.
-function serverSnapshot() {
-  return true;
-}
+/**
+ * Runs in <head> before the page is drawn: hides the banner for people who
+ * already dismissed it. The banner itself is in the server HTML, so it never
+ * pops in after load and pushes the page down.
+ */
+export const testerBannerScript = `try{if(localStorage.getItem("${TESTER_BANNER_DISMISSED_KEY}")==="true")document.documentElement.setAttribute("data-tester-dismissed","")}catch(e){}`;
 
 export default function TesterBanner() {
-  const savedDismissal = useSyncExternalStore(subscribe, isDismissed, serverSnapshot);
   const [dismissed, setDismissed] = useState(false);
 
   function dismiss() {
     setDismissed(true);
+    document.documentElement.setAttribute("data-tester-dismissed", "");
     try {
-      window.localStorage.setItem(DISMISSED_KEY, "true");
+      window.localStorage.setItem(TESTER_BANNER_DISMISSED_KEY, "true");
     } catch {
       // Dismiss for this visit even when browser storage is unavailable.
     }
   }
 
-  if (dismissed || savedDismissal) return null;
+  if (dismissed) return null;
 
   return (
-    <aside data-site-chrome aria-label="Android app tester invitation" className="border-b border-border bg-primary-50 text-primary-dark">
+    <aside data-site-chrome data-tester-banner aria-label="Android app tester invitation" className="border-b border-border bg-primary-50 text-primary-dark">
       <div className="mx-auto flex max-w-[1200px] items-center gap-3 px-5 py-2 sm:px-8">
         <div className="flex flex-1 flex-wrap items-center justify-center gap-x-4 gap-y-2">
           <p className="text-sm font-medium">

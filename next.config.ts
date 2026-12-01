@@ -53,6 +53,8 @@ const nextConfig: NextConfig = {
       "./node_modules/@napi-rs/canvas/**/*", "./node_modules/@napi-rs/canvas-linux-x64-gnu/**/*"],
   },
   images: {
+    // AVIF first: usually 20-30% smaller than WebP for the hero and logos.
+    formats: ["image/avif", "image/webp"],
     remotePatterns: [
       {
         protocol: "https",

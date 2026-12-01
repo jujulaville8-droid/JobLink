@@ -2,6 +2,7 @@
 
 import { CONFIDENTIAL_EMPLOYER_BADGE } from "@/lib/confidential-employer";
 import Link from "next/link";
+import SmallLogo from "@/components/SmallLogo";
 import { useSavedJob } from "@/lib/saved-job-sync";
 import { displayJobLocation } from "@/lib/job-location";
 import { SelectJobLink } from "@/components/JobSplitNavigation";
@@ -111,13 +112,13 @@ export default function JobCard({ job, isSaved = false, loggedIn = false, highli
         )}
         <div className="flex items-start gap-3.5">
           {!inCluster && (job.company_logo ? (
-            <img
+            <SmallLogo
               src={job.company_logo}
               alt={job.company_name}
               className="shrink-0 h-11 w-11 rounded-xl object-cover border border-border"
             />
           ) : (
-            <img
+            <SmallLogo
               src="/logo-icon.png"
               alt=""
               className="shrink-0 h-11 w-11 rounded-xl object-contain border border-border bg-white p-1"

@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import JobCard from "@/components/JobCard";
+import SmallLogo from "@/components/SmallLogo";
 import { displayJobLocation } from "@/lib/job-location";
 import { VISIBLE_CLUSTER_ROLES, type GroupedJob } from "@/lib/job-grouping";
 
@@ -31,7 +32,7 @@ export default function JobCompanyCluster({
   return (
     <section className="rounded-card border border-border bg-white">
       <div className="flex min-h-14 flex-wrap items-center gap-3 p-4">
-        <img src={company.logo || "/logo-icon.png"} alt={company.logo ? company.name : ""}
+        <SmallLogo src={company.logo || "/logo-icon.png"} alt={company.logo ? company.name : ""}
           className={`h-11 w-11 shrink-0 rounded-xl border border-border ${company.logo ? "object-cover" : "object-contain bg-white p-1"}`} />
         <div className="min-w-0 flex-1 basis-32">
           {/* TODO: wrap the name in a Link when /companies/[id] ships. */}

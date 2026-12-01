@@ -4,7 +4,7 @@ import PrivacyAwareAnalytics from "@/components/PrivacyAwareAnalytics";
 import ChunkLoadRecovery from "@/components/ChunkLoadRecovery";
 import AuthProvider from "@/components/AuthProvider";
 import Navbar from "@/components/Navbar";
-import TesterBanner from "@/components/TesterBanner";
+import TesterBanner, { testerBannerScript } from "@/components/TesterBanner";
 import BottomNav from "@/components/BottomNav";
 import Footer from "@/components/Footer";
 import SupportButton from "@/components/SupportButton";
@@ -86,6 +86,7 @@ export default function RootLayout({
     <html lang="en-AG" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
         <meta name="impact-site-verification" content="f3103db6-1ece-4ed4-afbb-e66b3501d3d4" />
+        <script dangerouslySetInnerHTML={{ __html: testerBannerScript }} />
       </head>
       <body className={`${bodyFont.variable} antialiased font-sans`}>
         <AuthProvider>

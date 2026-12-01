@@ -2,7 +2,6 @@
 
 import { ChevronDown } from "lucide-react";
 import React, { useState, useRef, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 
 type DropdownMenuProps = {
   options: {
@@ -42,22 +41,15 @@ const DropdownMenu = ({ options, header, dividerAfter = [], children }: Dropdown
         className="flex items-center gap-2 rounded-full border border-border bg-surface p-1 pr-3 hover:bg-bg-alt hover:border-primary/20 transition-all"
       >
         {children}
-        <motion.span
-          animate={{ rotate: isOpen ? 180 : 0 }}
-          transition={{ duration: 0.15, ease: "easeOut" }}
-        >
+        {/* Plain CSS, so the site header does not load an animation library on every page. */}
+        <span className={`transition-transform duration-150 ease-out motion-reduce:transition-none ${isOpen ? "rotate-180" : ""}`}>
           <ChevronDown className="h-3.5 w-3.5 text-text-muted" />
-        </motion.span>
+        </span>
       </button>
 
-      <AnimatePresence>
-        {isOpen && (
-          <motion.div
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.15, ease: "easeOut" }}
-            className="absolute right-0 z-50 w-56 mt-2.5 py-1.5 rounded-xl border border-border shadow-lg shadow-black/10 flex flex-col"
+      {isOpen && (
+          <div
+            className="dropdown-menu-enter absolute right-0 z-50 w-56 mt-2.5 py-1.5 rounded-xl border border-border shadow-lg shadow-black/10 flex flex-col"
             style={{ backgroundColor: "var(--color-surface)" }}
           >
             {header && (
@@ -86,9 +78,8 @@ const DropdownMenu = ({ options, header, dividerAfter = [], children }: Dropdown
             ) : (
               <div className="px-4 py-2 text-text-muted text-xs">No options</div>
             )}
-          </motion.div>
-        )}
-      </AnimatePresence>
+          </div>
+      )}
     </div>
   );
 };

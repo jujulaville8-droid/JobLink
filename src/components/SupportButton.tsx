@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useId, useRef, useState } from 'react'
 import { MessageCircle, X } from 'lucide-react'
-import { supportSchema, SUPPORT_RETRY_WINDOW_MS } from '@/lib/support'
+import { SUPPORT_RETRY_WINDOW_MS } from '@/lib/support-window'
 import { useSupportClearance } from './useSupportClearance'
 import styles from './SupportButton.module.css'
 
@@ -69,6 +69,9 @@ export default function SupportButton() {
     }
   }, [open])
 
+  // Warm the form's schema while the person types, so Send stays instant.
+  useEffect(() => { if (open) void import('@/lib/support') }, [open])
+
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (sending.current) return
@@ -77,14 +80,17 @@ export default function SupportButton() {
     if (!attempt.current || attempt.current.signature !== signature) {
       attempt.current = { signature, id: crypto.randomUUID(), created_at: Date.now() }
     }
-    const payload = supportSchema.safeParse({ ...draft, ...attempt.current })
-    if (!payload.success) { setError('Please check your name, reply email, message (10–5,000 characters), and consent.'); return }
-    if (Date.now() - payload.data.created_at > SUPPORT_RETRY_WINDOW_MS) {
-      setError(`This attempt has expired. Keep your draft and ask support to check reference ${payload.data.id} before sending it again.`)
-      return
-    }
+    // The schema (and zod) load only when someone sends a message, not on every page.
     sending.current = true
     setBusy(true); setError('')
+    const { supportSchema } = await import('@/lib/support')
+    const payload = supportSchema.safeParse({ ...draft, ...attempt.current })
+    const stop = (message: string) => { sending.current = false; setBusy(false); setError(message) }
+    if (!payload.success) { stop('Please check your name, reply email, message (10–5,000 characters), and consent.'); return }
+    if (Date.now() - payload.data.created_at > SUPPORT_RETRY_WINDOW_MS) {
+      stop(`This attempt has expired. Keep your draft and ask support to check reference ${payload.data.id} before sending it again.`)
+      return
+    }
     try {
       const response = await fetch('/api/support', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },

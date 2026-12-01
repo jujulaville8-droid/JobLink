@@ -11,5 +11,4 @@ export const supportSchema = z.object({
   website: z.string().max(300).default(''),
 })
 
-// Stay inside Resend's 24-hour deduplication window, including uncertain retries.
-export const SUPPORT_RETRY_WINDOW_MS = 23 * 3600000
+export { SUPPORT_RETRY_WINDOW_MS } from './support-window'

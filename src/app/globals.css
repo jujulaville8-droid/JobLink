@@ -627,3 +627,11 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-up, .animate-fade-in, .animate-slide-in-left, .animate-scale-in { animation: none; transform: none; opacity: 1; }
 }
+
+/* Site header account menu: a short fade and drop, no animation library. */
+.dropdown-menu-enter { animation: dropdown-menu-in 150ms ease-out; }
+@keyframes dropdown-menu-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .dropdown-menu-enter { animation: none; } }
+
+/* The tester banner is in the server HTML; a head script marks it dismissed before paint. */
+html[data-tester-dismissed] [data-tester-banner] { display: none; }
