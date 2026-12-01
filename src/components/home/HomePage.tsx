@@ -2,10 +2,12 @@ import Image from "next/image"
 import Link from "next/link"
 import {
   ArrowRight,
+  Briefcase,
   ChevronDown,
   MapPin,
   Search,
   Sprout,
+  Users,
 } from "lucide-react"
 
 import type { Job } from "@/components/JobCard"
@@ -150,6 +152,18 @@ export default function HomePage({
               ]}
             />
           </a>
+          <nav className="home-paths" aria-label="Get started">
+            <Link className="home-path" href="/login">
+              <Briefcase aria-hidden="true" />
+              <span><strong>Looking for a job</strong><small>Job seeker sign in or sign up</small></span>
+              <ArrowRight className="home-path-arrow" aria-hidden="true" />
+            </Link>
+            <Link className="home-path" href="/employer/login">
+              <Users aria-hidden="true" />
+              <span><strong>Looking to hire</strong><small>Employer sign in or sign up</small></span>
+              <ArrowRight className="home-path-arrow" aria-hidden="true" />
+            </Link>
+          </nav>
           <div className="home-community">
             <Sprout aria-hidden="true" />
             <p>

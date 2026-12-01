@@ -9,6 +9,7 @@ export const metadata = { title: 'Resume Builder', robots: { index: false, follo
 export default async function ResumeBuilderPage({ searchParams }: { searchParams: Promise<{ returnTo?: string | string[] }> }) {
   const [{ returnTo }, session] = await Promise.all([searchParams, getDashboardSession()]);
   const applicationReturnTo = getApplicationReturnTo(typeof returnTo === 'string' ? returnTo : null);
-  const glass = session?.role === "seeker" && await glassDashboardActive(session.role, session.isAdmin);
-  return <ResumeStudio applicationReturnTo={applicationReturnTo} brandHref={glass ? "/browse-jobs" : undefined} />;
+  // In the new dashboard the builder opens inside the dashboard frame, not as a separate page.
+  const glass = !!session && await glassDashboardActive(session.role, session.isAdmin);
+  return <ResumeStudio applicationReturnTo={applicationReturnTo} brandHref={glass ? "/browse-jobs" : undefined} embedded={glass} />;
 }
