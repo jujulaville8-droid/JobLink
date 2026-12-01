@@ -109,6 +109,7 @@ function ApplicationForm({ jobId, inDashboard }: { jobId: string; inDashboard: b
     seekerId: null,
   });
   const [coverLetter, setCoverLetter] = useState("");
+  const [geoGate, setGeoGate] = useState<{ paymentUrl: string | null; verificationUrl: string } | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
   const [loadFailed, setLoadFailed] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
@@ -239,6 +240,7 @@ function ApplicationForm({ jobId, inDashboard }: { jobId: string; inDashboard: b
     e.preventDefault();
     setState("submitting");
     setErrorMessage("");
+    setGeoGate(null);
 
     try {
       const res = await fetch("/api/jobs/apply", {
@@ -256,6 +258,7 @@ function ApplicationForm({ jobId, inDashboard }: { jobId: string; inDashboard: b
       const data = await res.json();
 
       if (!res.ok) {
+        if (data.code === 'GEO_GATE_PAYMENT_REQUIRED') setGeoGate({ paymentUrl: data.payment_url || null, verificationUrl: data.verification_url || '/verification' });
         if (res.status === 409) {
           if (applicantUserId) setDraftCleanupFailed(!deleteApplicationDraft(applicantUserId, jobId));
           setCoverLetter("");
@@ -736,11 +739,15 @@ function ApplicationForm({ jobId, inDashboard }: { jobId: string; inDashboard: b
                 </div>
                 <div>
                   <p className="text-sm font-medium text-red-800">
-                    Submission Failed
+                    {geoGate ? "Activate applications" : "Submission Failed"}
                   </p>
                   <p className="text-xs text-red-600 mt-0.5">{errorMessage}</p>
                 </div>
               </div>
+              {geoGate && <div className="flex flex-wrap gap-3 mb-5">
+                {geoGate.paymentUrl && <a href={geoGate.paymentUrl} className={btnPrimary}>Pay activation fee</a>}
+                <a href={geoGate.verificationUrl} className={btnPrimary}>Verify work eligibility</a>
+              </div>}
               <button
                 onClick={() => loadFailed ? window.location.reload() : setState("ready")}
                 className={btnPrimary}

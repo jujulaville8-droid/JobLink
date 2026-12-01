@@ -1,3 +1,4 @@
+import { geoGateStatus, type GeoGateSeeker } from '@/lib/geo-gate'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { requireRole } from '@/lib/auth'
@@ -36,7 +37,7 @@ async function toggleVerify(formData: FormData) {
 }
 
 interface UserWithProfile extends User {
-  seeker_profiles?: { first_name: string; last_name: string; currently_employed?: boolean | null; has_own_transport?: boolean | null; availability?: string[] | null }[] | null
+  seeker_profiles?: (GeoGateSeeker & { first_name: string; last_name: string; currently_employed?: boolean | null; has_own_transport?: boolean | null; availability?: string[] | null })[] | null
   companies?: { company_name: string }[] | null
 }
 
@@ -59,7 +60,7 @@ export default async function AdminUsersPage({
 
   let query = supabase
     .from('users')
-    .select('*, seeker_profiles(first_name, last_name, currently_employed, has_own_transport, availability), companies(company_name)')
+    .select('*, seeker_profiles(signup_country, geo_gate_paid_at, seeker_verifications(status, verified_until), first_name, last_name, currently_employed, has_own_transport, availability), companies(company_name)')
     .not('email', 'like', 'admin-company-%@joblinkantigua.com')
     .order('created_at', { ascending: false })
 
@@ -195,7 +196,7 @@ export default async function AdminUsersPage({
               typedUsers.map((user) => (
                 <tr key={user.id} className="border-b border-border last:border-0 hover:bg-bg-alt">
                   <td className="px-4 py-3 text-text">{user.email}</td>
-                  <td className="px-4 py-3 text-text-light">{getDisplayName(user)}{employmentLabel(user) && <span className="block text-xs text-text-muted">{employmentLabel(user)}</span>}</td>
+                  <td className="px-4 py-3 text-text-light">{getDisplayName(user)}{user.role === 'seeker' && user.seeker_profiles?.[0] && <span className="block text-xs text-text-muted">Applications: {geoGateStatus(user.seeker_profiles[0])}</span>}{employmentLabel(user) && <span className="block text-xs text-text-muted">{employmentLabel(user)}</span>}</td>
                   <td className="px-4 py-3">
                     <span
                       className={`inline-block text-xs font-medium px-2 py-0.5 rounded-full ${

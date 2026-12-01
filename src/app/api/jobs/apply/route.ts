@@ -1,3 +1,4 @@
+import { geoGateStatus, geoGatePaymentUrl, GEO_GATE_MESSAGE } from '@/lib/geo-gate'
 import { cvExtension } from '@/lib/cv-upload'
 import { getJobClosure } from '@/lib/job-closures'
 import { after, NextRequest, NextResponse } from 'next/server'
@@ -42,7 +43,7 @@ export async function POST(request: NextRequest) {
     // Get seeker profile
     const { data: seekerProfile, error: profileError } = await supabase
       .from('seeker_profiles')
-      .select('id')
+      .select('id, signup_country, geo_gate_paid_at, seeker_verifications(status, verified_until)')
       .eq('user_id', user.id)
       .single()
 
@@ -52,6 +53,11 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       )
     }
+
+    const gateResponse = () => NextResponse.json({ error: GEO_GATE_MESSAGE, code: 'GEO_GATE_PAYMENT_REQUIRED',
+      payment_url: geoGatePaymentUrl(user.id), verification_url: verificationEnabled() ? '/verification'
+        : 'mailto:support@joblinkantigua.com?subject=Antigua%20work%20eligibility%20verification' }, { status: 403 })
+    if (geoGateStatus(seekerProfile) === 'required') return gateResponse()
 
     const body = await request.json()
     const { job_id, cover_letter_text } = body
@@ -118,6 +124,7 @@ export async function POST(request: NextRequest) {
         application = saved.application
         deliveryPath = saved.deliveryPath
       } catch (error) {
+        if (error instanceof ScreeningSubmissionError && error.geoGateRequired) return gateResponse()
         if (error instanceof ScreeningSubmissionError && error.duplicate) {
           return NextResponse.json({ error: 'You have already applied to this job' }, { status: 409 })
         }
@@ -131,6 +138,7 @@ export async function POST(request: NextRequest) {
         .select()
         .single()
       if (insertError) {
+        if (insertError.message?.includes('GEO_GATE_PAYMENT_REQUIRED')) return gateResponse()
         if (insertError.code === '23505') {
           return NextResponse.json({ error: 'You have already applied to this job' }, { status: 409 })
         }

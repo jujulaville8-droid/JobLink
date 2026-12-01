@@ -153,3 +153,20 @@ it.each([true, false])('sends linked-notice version only when the submission dis
   if (enabled) expect(body.screening_notice_version).toBe(SCREENING_NOTICE_VERSION);
   else expect(body).not.toHaveProperty('screening_notice_version');
 });
+
+it.each([null, 'https://buy.stripe.com/geo?client_reference_id=seeker'])('offers verification and only configured payment while preserving the application draft', async paymentUrl => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
+    code: 'GEO_GATE_PAYMENT_REQUIRED', error: 'Pay the one time activation fee or verify work eligibility.',
+    payment_url: paymentUrl, verification_url: '/verification',
+  }), { status: 403 })));
+  render(<ApplyPage />);
+  await ready();
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Keep my cover letter' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save draft on this device' }));
+  fireEvent.submit(screen.getByRole('textbox').closest('form')!);
+  await screen.findByText('Activate applications');
+  expect(screen.getByRole('link', { name: 'Verify work eligibility' }).getAttribute('href')).toBe('/verification');
+  const pay = screen.queryByRole('link', { name: 'Pay activation fee' });
+  expect(pay?.getAttribute('href') ?? null).toBe(paymentUrl);
+  expect(readApplicationDraft(fixture.userId, fixture.jobId)?.coverLetter).toBe('Keep my cover letter');
+});

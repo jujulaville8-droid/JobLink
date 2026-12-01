@@ -153,18 +153,12 @@ function SignupForm({ preselectedRole, returnTo }: { preselectedRole: Role | nul
     setLoading(true)
 
     try {
-    const supabase = createClient()
-    const { data: signUpData, error } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
-      options: {
-        // A routing hint only; the claim RPC always verifies the actual bearer link.
-        // Survives custom email templates that omit RedirectTo and cross-device verification.
-        data: { role, ...(claimReturnTo(returnTo) ? { claim_return_to: returnTo } : {}),
-          ...(returnTo && returnTo !== '/members' && !claimReturnTo(returnTo) ? { onboarding_return_to: returnTo } : {}) },
-        emailRedirectTo: `${window.location.origin}/auth/verify-confirm?type=signup${returnQuery}`,
-      },
+    const response = await fetch('/api/auth/signup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email.trim(), password, role, returnTo }),
     })
+    const { data: signUpData, error } = await response.json()
 
     if (error) {
       setError(error.message)
