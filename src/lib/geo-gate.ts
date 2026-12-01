@@ -3,9 +3,9 @@ import { badgeIsValid } from '@/lib/verification/shared'
 export const GEO_GATED_COUNTRIES = ['PK', 'PH', 'IN', 'BD', 'NP', 'LK'] as const
 export const GEO_GATE_FEE_USD = 15
 export const GEO_GATE_FEE_CURRENCY = 'usd'
-// TODO: The owner supplies the live values from the dedicated Stripe Payment Link.
-export const GEO_GATE_PAYMENT_LINK_URL = ''
-export const GEO_GATE_PAYMENT_LINK_ID = ''
+// Live Stripe Payment Link for the geo gate fee (Joblink account, created 2026-12-01).
+export const GEO_GATE_PAYMENT_LINK_URL = 'https://buy.stripe.com/9B6cN4gUYecX01QgKqcV203'
+export const GEO_GATE_PAYMENT_LINK_ID = 'plink_1UhtzOCucQcu2n8CBAgzJNg1'
 
 export type GeoGateSeeker = {
   signup_country?: string | null
