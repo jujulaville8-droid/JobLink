@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Inter, Fraunces } from "next/font/google";
 import PrivacyAwareAnalytics from "@/components/PrivacyAwareAnalytics";
 import ChunkLoadRecovery from "@/components/ChunkLoadRecovery";
 import AuthProvider from "@/components/AuthProvider";
@@ -13,12 +13,19 @@ import { Suspense } from "react";
 import "./globals.css";
 import "@/components/home/home.css";
 
-// One sans for the whole product. Inter is variable, so 400/500/600/700 are real
-// weights rather than the synthetic bold the single-weight serif used to force.
-// globals.css points --font-heading and --font-display at this same family.
+// Inter for body and UI. Inter is variable, so 400/500/600/700 are real weights.
+// Headings use Fraunces (a real serif with true 500/600/700 weights, loaded below),
+// exposed as --font-heading. globals.css no longer points --font-heading at the
+// body family; --font-display still resolves to Inter.
 const bodyFont = Inter({
   variable: "--font-body",
   subsets: ["latin"],
+});
+
+const headingFont = Fraunces({
+  variable: "--font-heading",
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
 });
 
 export const metadata: Metadata = {
@@ -90,7 +97,7 @@ export default function RootLayout({
         <meta name="impact-site-verification" content="f3103db6-1ece-4ed4-afbb-e66b3501d3d4" />
         <script dangerouslySetInnerHTML={{ __html: testerBannerScript }} />
       </head>
-      <body className={`${bodyFont.variable} antialiased font-sans`}>
+      <body className={`${bodyFont.variable} ${headingFont.variable} antialiased font-sans`}>
         <AuthProvider>
           <Suspense fallback={null}><NavigationProgress /></Suspense>
           <a href="#main-content" className="skip-link">Skip to main content</a>
