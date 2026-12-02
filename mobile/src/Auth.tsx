@@ -134,7 +134,12 @@ export function Auth({ children }: { children: ReactNode }) {
     // Record the identity here too, so whichever of getSession or the auth
     // event lands first is the one later same-user events are compared against.
     identity.current = session?.user.id ?? null
-    if (session) void refresh()
+    if (session) {
+      void refresh()
+      // App sign-ups skip the website's signup route, so record a new account's
+      // signup country server side (geo gate). Harmless for existing accounts.
+      void api('auth/capture-country', {}).catch(() => {})
+    }
     return () => { generation.current++ }
   }, [session?.user.id])
   // Watchdog: if a live session's account read has not settled within 20s,

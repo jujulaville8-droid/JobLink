@@ -1,15 +1,16 @@
 {
   "expo": {
-    "name": "JobLinks",
+    "name": "JobLink",
     "slug": "joblinks-antigua",
     "version": "1.0.0",
     "orientation": "portrait",
     "scheme": "joblinks",
-    "icon": "./assets/joblink-icon.png",
+    "icon": "./assets/joblink-app-icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.joblinkantigua.app",
+      "usesAppleSignIn": true,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
@@ -23,18 +24,19 @@
     },
     "plugins": [
       "expo-secure-store",
+      "expo-apple-authentication",
       "expo-web-browser",
       [
         "expo-image-picker",
         {
-          "photosPermission": "JobLinks uses your photo library so you can set a profile photo."
+          "photosPermission": "JobLink uses your photo library so you can set a profile photo."
         }
       ],
       "expo-document-picker",
       [
         "expo-notifications",
         {
-          "icon": "./assets/joblink-mark.png",
+          "icon": "./assets/joblink-notification.png",
           "color": "#095355",
           "defaultChannel": "default"
         }
