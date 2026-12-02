@@ -5,7 +5,7 @@ import Link from "next/link";
 import InviteToApplyButton from "@/components/InviteToApplyButton";
 import ProUpgradePrompt from "@/components/employer-billing/ProUpgradePrompt";
 import { companyEntitlement, directoryAccess } from "@/lib/employer-billing/entitlement";
-import { employerBillingEnabled } from "@/lib/employer-billing/config";
+import { CANDIDATE_RESUME_OPEN_ACCESS, employerBillingEnabled } from "@/lib/employer-billing/config";
 import { createAdminClient } from "@/lib/supabase/admin";
 import VerifiedBadge from "@/components/verification/VerifiedBadge";
 import { badgesFor } from "@/lib/verification/sharing";
@@ -53,6 +53,8 @@ export default async function CandidateProfilePage({ params }: PageProps) {
   }
 
   const isProActive = (await companyEntitlement(admin ?? supabase, company?.id, company)).pro;
+
+  const canAccessResume = CANDIDATE_RESUME_OPEN_ACCESS || isProActive;
 
   const initial = (profile.first_name?.charAt(0) || "?").toUpperCase();
   const fullName = [profile.first_name, profile.last_name]
@@ -152,7 +154,7 @@ export default async function CandidateProfilePage({ params }: PageProps) {
                 {isProActive && (
                   <InviteToApplyButton candidateName={fullName} candidateUserId={profile.user_id} />
                 )}
-                {hasCv && isProActive && (
+                {hasCv && canAccessResume && (
                   <a
                     href={`/api/cv-download?profileId=${profile.id}`}
                     target="_blank"
@@ -255,7 +257,7 @@ export default async function CandidateProfilePage({ params }: PageProps) {
           )}
 
           {/* Resume — visible to all (so employers know one exists),
-              but actual download is gated behind Pro */}
+              with downloads controlled by resume access */}
           {(hasCv || hasBuiltResume) && (
             <div className="px-6 py-6 sm:px-10">
               <h2 className="flex items-center gap-2 text-xs font-semibold text-text-muted uppercase tracking-wider mb-3">
@@ -266,12 +268,12 @@ export default async function CandidateProfilePage({ params }: PageProps) {
               </h2>
               <div className="relative">
                 <div
-                  className={`flex flex-wrap gap-3 ${isProActive ? "" : "select-none"}`}
-                  style={isProActive ? undefined : { filter: "blur(5px)", pointerEvents: "none" }}
-                  aria-hidden={isProActive ? undefined : true}
+                  className={`flex flex-wrap gap-3 ${canAccessResume ? "" : "select-none"}`}
+                  style={canAccessResume ? undefined : { filter: "blur(5px)", pointerEvents: "none" }}
+                  aria-hidden={canAccessResume ? undefined : true}
                 >
                   {hasCv && (
-                    isProActive ? (
+                    canAccessResume ? (
                       <a
                         href={`/api/cv-download?profileId=${profile.id}`}
                         target="_blank"
@@ -307,7 +309,7 @@ export default async function CandidateProfilePage({ params }: PageProps) {
                     )
                   )}
                   {hasBuiltResume && (
-                    isProActive ? (
+                    canAccessResume ? (
                       <a
                         href={`/api/cv/export?userId=${profile.user_id}`}
                         target="_blank"
@@ -349,7 +351,7 @@ export default async function CandidateProfilePage({ params }: PageProps) {
                     )
                   )}
                 </div>
-                {!isProActive && (
+                {!canAccessResume && (
                   <div className="absolute inset-0 flex items-center justify-center">
                     <p className="rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-text shadow-lg">
                       Resume unavailable

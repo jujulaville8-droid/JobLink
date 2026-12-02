@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
 
   const { data: profile, error: profileError } = await adminClient
     .from('seeker_profiles')
-    .select('id, user_id, cv_url, first_name, last_name')
+    .select('id, user_id, cv_url, first_name, last_name, profile_complete_pct')
     .eq('id', profileId)
     .single()
 
@@ -60,16 +60,19 @@ export async function GET(request: NextRequest) {
       }
 
       // Premium employers can browse/export candidate resumes.
-      // Non-premium (or expired) employers must be related via an application.
+      // Without open access, non-premium employers need an application relationship.
       // One server-side Pro check (paid month or manual grant). With employer
       // pricing on, Pro reaches only candidates who chose to be discoverable.
       const { companyEntitlement } = await import('@/lib/employer-billing/entitlement')
-      const { employerBillingEnabled } = await import('@/lib/employer-billing/config')
+      const { CANDIDATE_RESUME_OPEN_ACCESS, employerBillingEnabled } = await import('@/lib/employer-billing/config')
       const discoverable = !employerBillingEnabled() || ['actively_looking', 'open'].includes(
         (await adminClient.from('seeker_profiles').select('visibility').eq('id', profile.id).maybeSingle()).data?.visibility ?? '')
       const isProActive = discoverable && (await companyEntitlement(adminClient, company.id, company)).pro
 
-      if (!isProActive) {
+      // Match the Browse Candidates completeness threshold.
+      const hasOpenAccess = CANDIDATE_RESUME_OPEN_ACCESS && profile.profile_complete_pct >= 30
+
+      if (!isProActive && !hasOpenAccess) {
         const { data: hasRelationship, error: relationshipError } = await adminClient
           .from('applications')
           .select('id, job_listings!inner(company_id)')

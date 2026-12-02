@@ -10,6 +10,9 @@
  * webhook refuses any event whose mode does not match EMPLOYER_BILLING_LIVEMODE.
  */
 
+// Temporarily opens candidate resumes to all employers; setting false restores the Pro wall exactly.
+export const CANDIDATE_RESUME_OPEN_ACCESS = true
+
 export const SPOTLIGHT_AMOUNT = 12500
 export const PRO_AMOUNT = 20000
 export const EMPLOYER_CURRENCY = 'xcd'
