@@ -3,8 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 
 const mocks = vi.hoisted(() => ({
+  openAccess: false,
   getUser: vi.fn(), sessionAccount: vi.fn(), createAdmin: vi.fn(), from: vi.fn(),
   storageFrom: vi.fn(), sign: vi.fn(), fetchCv: vi.fn(), document: vi.fn(), render: vi.fn(),
+}))
+vi.mock('@/lib/employer-billing/config', async importOriginal => ({
+  ...await importOriginal<typeof import('@/lib/employer-billing/config')>(),
+  get CANDIDATE_RESUME_OPEN_ACCESS() { return mocks.openAccess },
 }))
 vi.mock('@/lib/supabase/server', () => ({
   createClient: async () => ({
@@ -44,6 +49,7 @@ function createQuery(table: string) {
 }
 
 beforeEach(() => {
+  mocks.openAccess = false
   vi.resetAllMocks()
   queries.clear()
   vi.useFakeTimers()
@@ -98,8 +104,28 @@ async function expectForbidden(request: () => Promise<Response>) {
   expectNoDelivery()
 }
 
+for (const openAccess of [false, true]) {
 for (const route of routes) {
-  describe(route.name, () => {
+  describe(`${route.name} (open access: ${openAccess})`, () => {
+    beforeEach(() => { mocks.openAccess = openAccess })
+
+    it.each([29, 30, 100, null, undefined])('checks browse completeness %j for an unrelated free employer', async completeness => {
+      results.users.data = { role: 'employer', is_admin: false }
+      results.seeker_profiles.data = { ...profile, profile_complete_pct: completeness }
+      if (openAccess && completeness != null && completeness >= 30) {
+        expect((await route.request()).status).toBe(route.success)
+        expect(mocks.from).not.toHaveBeenCalledWith('applications')
+      } else {
+        await expectForbidden(route.request)
+      }
+    })
+
+    it('does not grant open access on a failed eligible-profile lookup', async () => {
+      results.users.data = { role: 'employer', is_admin: false }
+      results.seeker_profiles = { data: { ...profile, profile_complete_pct: 100 }, error: diagnostic }
+      expect((await route.request()).status).toBe(route.name === 'uploaded CV download' ? 404 : 403)
+      expectNoDelivery()
+    })
     it('rejects a role-only admin before cross-owner profile reads, signing or export', async () => {
       results.users.data = { role: 'admin', is_admin: false }
       await expectForbidden(route.request)
@@ -225,6 +251,8 @@ for (const route of routes) {
       expectNoDelivery()
     })
   })
+}
+
 }
 
 describe('download behavior', () => {
