@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Alert, Linking, ScrollView, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, Alert, Linking, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native'
 import * as WebBrowser from 'expo-web-browser'
 import { api, db, SITE } from './client'
 import { useAccount } from './Auth'
 import { fields, type Job } from './jobs'
 import { JobCard } from './JobScreens'
 import { useReconnectRetry } from './connectivity'
-import { Button, C, Empty, Field, s, SkeletonBlock, SPACE } from './ui'
+import { Button, C, Empty, Field, s, SkeletonCard, SPACE, useSkeletonGate } from './ui'
 
 const validEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())
 export async function website(path: string) {
@@ -17,6 +17,9 @@ export function LibraryScreen({ mode, active = true, open, signIn, revision, bro
   const { session, account } = useAccount()
   const [items, setItems] = useState<{ id: string; job: Job; status?: string }[]>([])
   const [busy, setBusy] = useState(false)
+  // loaded: a load for the current account has finished at least once, so later loads are refreshes (no skeleton)
+  const [loaded, setLoaded] = useState(false)
+  const [pulling, setPulling] = useState(false)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
   const owner = useRef('')
@@ -24,9 +27,9 @@ export function LibraryScreen({ mode, active = true, open, signIn, revision, bro
     let active = true
     // Only clear the list when the account changes; refreshes keep the current items visible
     const key = `${mode}|${session?.user.id ?? ''}|${account?.role ?? ''}`
-    if (owner.current !== key) { owner.current = key; setItems([]) }
+    if (owner.current !== key) { owner.current = key; setItems([]); setLoaded(false) }
     setError('')
-    if (!session || account?.role !== 'seeker') { setBusy(false); return }
+    if (!session || account?.role !== 'seeker') { setBusy(false); setPulling(false); return }
     setBusy(true)
     void (async () => {
       try {
@@ -39,22 +42,25 @@ export function LibraryScreen({ mode, active = true, open, signIn, revision, bro
         if (result.error) throw new Error('Could not load your list. Please try again.')
         if (active) setItems((result.data as unknown as { id: string; job: Job; status?: string }[]).filter(item => item.job))
       } catch (e) { if (active) setError((e as Error).message) }
-      finally { if (active) setBusy(false) }
+      finally { if (active) { setBusy(false); setLoaded(true); setPulling(false) } }
     })()
     return () => { active = false }
   }, [mode, session?.user.id, account?.role, revision, reload])
   // Back online: refetch once if the last load failed or nothing has loaded yet (signed-in seekers only)
   useReconnectRetry(active, () => !!session && account?.role === 'seeker' && (!!error || !items.length), () => setReload(x => x + 1))
+  // Skeleton rows only on the first load for this account, gated so fast loads skip it and shown ones do not flicker
+  const skeleton = useSkeletonGate(busy && !loaded && !pulling)
   const title = mode === 'saved' ? 'Your shortlist.' : 'Your next steps.'
   if (!session) return <Empty full title={title} body="Sign in with your JobLinks account to keep your hiring journey in one place."><Button title="Sign in" onPress={signIn} /></Empty>
   if (account?.role === 'employer') return <Empty full title="Your employer workspace" body="Review your vacancies and manage hiring from the Account tab." />
-  return <ScrollView contentContainerStyle={s.content}><Text style={s.eyebrow}>{mode === 'saved' ? 'SAVED JOBS' : 'APPLICATIONS'}</Text><Text style={s.h1}>{title}</Text>
+  return <ScrollView contentContainerStyle={s.content}
+    refreshControl={<RefreshControl refreshing={pulling} tintColor={C.teal} colors={[C.teal]} onRefresh={() => { setPulling(true); setReload(x => x + 1) }} />}><Text style={s.eyebrow}>{mode === 'saved' ? 'SAVED JOBS' : 'APPLICATIONS'}</Text><Text style={s.h1}>{title}</Text>
     <Text style={s.body}>{mode === 'saved' ? 'The opportunities you want to come back to.' : 'Track the latest status shared by each employer.'}</Text>
-    {busy && !items.length && <View style={{ gap: SPACE.stack }}>{[0, 1, 2].map(i => <SkeletonBlock key={i} height={150} />)}</View>}{!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
-    {!busy && !error && !items.length && (mode === 'saved'
+    {skeleton && <View style={{ gap: SPACE.stack }}>{[0, 1, 2, 3].map(i => <SkeletonCard key={i} variant={mode === 'saved' ? 'saved' : 'application'} />)}</View>}{!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
+    {!skeleton && loaded && !error && !items.length && (mode === 'saved'
       ? <Empty icon="bookmark-outline" title="No saved jobs yet" body="Use Save for later on any job and it will appear here.">{browseJobs && <Button title="Browse jobs" onPress={browseJobs} />}</Empty>
       : <Empty icon="paper-plane-outline" title="You have not applied yet" body="Jobs you apply to will show here with their status.">{browseJobs && <Button title="Find jobs" onPress={browseJobs} />}</Empty>)}
-    {items.map(item => <JobCard key={item.id} job={item.job} open={open} status={item.status ? ({ applied: 'Applied', interview: 'Interview', rejected: 'Not selected', hold: 'On hold' }[item.status] || item.status) : undefined} />)}
+    {!skeleton && items.map(item => <JobCard key={item.id} job={item.job} open={open} status={item.status ? ({ applied: 'Applied', interview: 'Interview', rejected: 'Not selected', hold: 'On hold' }[item.status] || item.status) : undefined} />)}
     <Button secondary title="Refresh" busy={busy} onPress={() => setReload(x => x + 1)} />
     {items.length >= 100 && <Button secondary title="See full history on the website" onPress={() => website(mode === 'saved' ? '/saved' : '/applications')} />}
   </ScrollView>

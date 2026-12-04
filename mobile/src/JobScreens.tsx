@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useRef, useState, type Ref } from 'react'
-import { Alert, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View, type TextInput } from 'react-native'
+import { Alert, Modal, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View, type TextInput } from 'react-native'
 import { FlashList, type FlashListRef, type ListRenderItem } from '@shopify/flash-list'
 import * as Haptics from 'expo-haptics'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -9,7 +9,7 @@ import { clean, getJobs, jobType, salary, types, type Job } from './jobs'
 import { getJobState, hydrateJobState, markApplied, markSaved, useJobState } from './jobState'
 import { useReconnectRetry } from './connectivity'
 import { FilterSheet, type JobFilters } from './FilterSheet'
-import { Button, C, CompanyLogo, Empty, F, Field, G, Icon, ICON, PressableScale, s, SIZE, SkeletonCard, SPACE, TYPE, Wash } from './ui'
+import { Button, C, CompanyLogo, Empty, F, Field, G, Icon, ICON, PressableScale, s, SIZE, SkeletonCard, SPACE, TYPE, useSkeletonGate, Wash } from './ui'
 
 export const JobCard = memo(function JobCard({ job, open, status }: { job: Job; open: (job: Job) => void; status?: string }) {
   const onPress = useCallback(() => open(job), [open, job])
@@ -100,16 +100,19 @@ export function JobsScreen({ open, searchRef, categoryRequest, active = true }: 
   useEffect(() => { void hydrateJobState(session?.user.id).catch(() => {}) }, [session?.user.id])
   const renderItem = useCallback<ListRenderItem<Job>>(({ item }) => <JobCard job={item} open={open} status={jobState.applied.has(item.id) ? 'Applied' : undefined} />, [open, jobState.applied])
   // First load (nothing to show yet): skeleton cards instead of spinner + status text. Refreshes keep the list on screen.
-  const firstLoad = busy && !jobs.length && !error
+  // A pull on an empty result keeps the empty state instead of flashing skeletons.
+  // The gate skips skeletons for loads under 250ms and holds shown ones for at least 450ms (results wait behind it).
+  const firstLoad = busy && !jobs.length && !error && !pulling
+  const skeleton = useSkeletonGate(firstLoad)
   const clearFilters = () => { setText(''); setQuery(''); setType(''); setCategory('') }
   const filtered = !!(query || type || category)
   const blockers = [query && `"${query}"`, type && (types[type] || type), category].filter(Boolean).join(', ')
   const empty = filtered
     ? <Empty icon="search-outline" title={query ? 'No jobs match your search' : 'No jobs match these filters'} body={`Nothing found for ${blockers}. Try changing or clearing them.`}><Button title="Clear filters" onPress={clearFilters} /></Empty>
     : <Empty icon="briefcase-outline" title="No jobs posted yet" body="New opportunities will appear here as employers post them." />
-  return <><FlashList ref={listRef} data={jobs} keyExtractor={j => j.id} renderItem={renderItem} extraData={jobState.applied}
+  return <><FlashList ref={listRef} data={skeleton ? [] : jobs} keyExtractor={j => j.id} renderItem={renderItem} extraData={jobState.applied}
     contentContainerStyle={{ padding: SPACE.gutter, paddingBottom: SPACE.huge }} ItemSeparatorComponent={Separator}
-    refreshing={pulling} onRefresh={() => { setPulling(true); void load().finally(() => setPulling(false)) }}
+    refreshControl={<RefreshControl refreshing={pulling} tintColor={C.teal} colors={[C.teal]} onRefresh={() => { setPulling(true); void load().finally(() => setPulling(false)) }} />}
     keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
     ListHeaderComponent={<View style={{ gap: SPACE.stack, marginBottom: SPACE.stack }}>
       <Text style={s.eyebrow}>YOUR NEXT CHAPTER</Text><Text style={s.h1}>Good work.{'\n'}Closer to home.</Text>
@@ -125,12 +128,12 @@ export function JobsScreen({ open, searchRef, categoryRequest, active = true }: 
         {!!category && <FilterChip label={`Category: ${category}`} onRemove={() => setCategory('')} />}
         {!!type && <FilterChip label={`Job type: ${types[type] || type}`} onRemove={() => setType('')} />}
       </View>}
-      <View style={[s.row, { justifyContent: 'space-between', minHeight: 20 }]}>{firstLoad ? <View /> : <Text style={s.label}>{busy ? 'Finding opportunities…' : `${count} ${count === 1 ? 'opportunity' : 'opportunities'}`}</Text>}
+      <View style={[s.row, { justifyContent: 'space-between', minHeight: 20 }]}>{firstLoad || skeleton ? <View /> : <Text style={s.label}>{busy ? 'Finding opportunities…' : `${count} ${count === 1 ? 'opportunity' : 'opportunities'}`}</Text>}
         {filtered && <Pressable accessibilityRole="button" onPress={clearFilters}><Text style={s.link}>Clear filters</Text></Pressable>}</View>
       {!!error && <><Text accessibilityRole="alert" style={s.error}>{error}</Text><Button secondary title="Try again" onPress={() => load()} /></>}
     </View>}
-    ListEmptyComponent={firstLoad ? skeletons : !busy && !error ? empty : null}
-    ListFooterComponent={jobs.length < count ? <Button secondary busy={busy} title="Load more jobs" onPress={() => load(page + 1)} /> : null}
+    ListEmptyComponent={skeleton ? skeletons : !firstLoad && !error ? empty : null}
+    ListFooterComponent={!skeleton && jobs.length < count ? <Button secondary busy={busy} title="Load more jobs" onPress={() => load(page + 1)} /> : null}
     ListFooterComponentStyle={{ paddingTop: SPACE.stack }}
   />
     <FilterSheet visible={sheetOpen} applied={{ type, category }} query={query} appliedCount={busy || error ? null : count} onApply={applyFilters} onClose={closeSheet} />

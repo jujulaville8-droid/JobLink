@@ -3,7 +3,7 @@ import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg'
 import { Ionicons } from '@expo/vector-icons'
 import { Image } from 'expo-image'
 import Animated, { Easing, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated'
-import { useEffect, useState, type ComponentProps, type ReactNode, type Ref } from 'react'
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode, type Ref } from 'react'
 // Site design tokens (src/app/globals.css on main)
 export const C = {
   teal: '#0D7377', light: '#14919B', dark: '#095355', wash: '#E6F4F5',
@@ -120,13 +120,35 @@ export function usePulse() {
   return useAnimatedStyle(() => ({ opacity: opacity.value }))
 }
 export const bone = { backgroundColor: 'rgba(10,46,47,0.07)', borderRadius: RADIUS.sm }
-export function SkeletonCard() {
+// Skeleton timing: stay hidden for loads under `delay` ms, and once shown stay up at least `minVisible` ms so it never flickers.
+// While it returns true the caller should render the skeleton instead of content (even if the data has already arrived).
+export function useSkeletonGate(loading: boolean, delay = 250, minVisible = 450) {
+  const [shown, setShown] = useState(false)
+  const since = useRef(0)
+  useEffect(() => {
+    if (loading) {
+      if (shown) return
+      const timer = setTimeout(() => { since.current = Date.now(); setShown(true) }, delay)
+      return () => clearTimeout(timer)
+    }
+    if (!shown) return
+    const timer = setTimeout(() => setShown(false), Math.max(0, minVisible - (Date.now() - since.current)))
+    return () => clearTimeout(timer)
+  }, [loading, shown, delay, minVisible])
+  return shown
+}
+// Mirrors JobCard: logo tile with company and location lines, title line, then the pill row.
+// feed: type pill + second pill; saved: type pill; application: type pill + the warm status pill.
+export function SkeletonCard({ variant = 'feed' }: { variant?: 'feed' | 'saved' | 'application' }) {
   const pulse = usePulse()
   return <Animated.View accessible={false} importantForAccessibility="no-hide-descendants" style={[s.card, pulse]}>
     <View style={s.row}><View style={[bone, { width: SIZE.logo, height: SIZE.logo, borderRadius: RADIUS.control }]} />
       <View style={{ flex: 1, gap: SPACE.sm }}><View style={[bone, { width: '55%', height: 12 }]} /><View style={[bone, { width: '35%', height: 10 }]} /></View></View>
     <View style={[bone, { width: '80%', height: 18 }]} />
-    <View style={s.row}><View style={[bone, { width: 76, height: 28, borderRadius: RADIUS.pill }]} /><View style={[bone, { width: 56, height: 28, borderRadius: RADIUS.pill }]} /></View>
+    <View style={s.row}><View style={[bone, { width: 76, height: 28, borderRadius: RADIUS.pill }]} />
+      {variant === 'feed' && <View style={[bone, { width: 56, height: 28, borderRadius: RADIUS.pill }]} />}
+      {variant === 'application' && <View style={[bone, { width: 64, height: 28, borderRadius: RADIUS.pill, backgroundColor: 'rgba(232,151,62,0.16)' }]} />}
+    </View>
   </Animated.View>
 }
 export function SkeletonBlock({ height = 120 }: { height?: number }) {
