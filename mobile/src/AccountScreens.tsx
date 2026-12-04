@@ -12,7 +12,7 @@ export async function website(path: string) {
   try { await WebBrowser.openBrowserAsync(`${SITE}${path}`, { toolbarColor: C.bg, controlsColor: C.teal }) }
   catch { Alert.alert('Could not open the website', 'Please try again.') }
 }
-export function LibraryScreen({ mode, open, signIn, revision }: { mode: 'saved' | 'applications'; open: (job: Job) => void; signIn: () => void; revision: number }) {
+export function LibraryScreen({ mode, open, signIn, revision, browseJobs }: { mode: 'saved' | 'applications'; open: (job: Job) => void; signIn: () => void; revision: number; browseJobs?: () => void }) {
   const { session, account } = useAccount()
   const [items, setItems] = useState<{ id: string; job: Job; status?: string }[]>([])
   const [busy, setBusy] = useState(false)
@@ -48,7 +48,9 @@ export function LibraryScreen({ mode, open, signIn, revision }: { mode: 'saved' 
   return <ScrollView contentContainerStyle={s.content}><Text style={s.eyebrow}>{mode === 'saved' ? 'SAVED JOBS' : 'APPLICATIONS'}</Text><Text style={s.h1}>{title}</Text>
     <Text style={s.body}>{mode === 'saved' ? 'The opportunities you want to come back to.' : 'Track the latest status shared by each employer.'}</Text>
     {busy && !items.length && <View style={{ gap: 20 }}>{[0, 1, 2].map(i => <SkeletonBlock key={i} height={150} />)}</View>}{!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
-    {!busy && !error && !items.length && <Empty title={mode === 'saved' ? 'Start your shortlist' : 'Your first step starts here'} body={mode === 'saved' ? 'Save a job from its details screen and it will appear here.' : 'Apply for a role from Jobs. Complete your profile in Account first.'} />}
+    {!busy && !error && !items.length && (mode === 'saved'
+      ? <Empty icon="bookmark-outline" title="No saved jobs yet" body="Use Save for later on any job and it will appear here.">{browseJobs && <Button title="Browse jobs" onPress={browseJobs} />}</Empty>
+      : <Empty icon="paper-plane-outline" title="You have not applied yet" body="Jobs you apply to will show here with their status.">{browseJobs && <Button title="Find jobs" onPress={browseJobs} />}</Empty>)}
     {items.map(item => <JobCard key={item.id} job={item.job} open={open} status={item.status ? ({ applied: 'Applied', interview: 'Interview', rejected: 'Not selected', hold: 'On hold' }[item.status] || item.status) : undefined} />)}
     <Button secondary title="Refresh" busy={busy} onPress={() => setReload(x => x + 1)} />
     {items.length >= 100 && <Button secondary title="See full history on the website" onPress={() => website(mode === 'saved' ? '/saved' : '/applications')} />}

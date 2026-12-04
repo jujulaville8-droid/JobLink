@@ -90,7 +90,7 @@ export function CompanyLogo({ name, uri }: { name: string; uri?: string | null }
   </View>
 }
 // Slow opacity pulse for loading placeholders (1.4s loop); static when the OS asks for reduced motion
-function usePulse() {
+export function usePulse() {
   const reduced = useReducedMotion()
   const opacity = useSharedValue(1)
   useEffect(() => {
@@ -117,8 +117,8 @@ export function Field({ label, error, ref, ...props }: TextInputProps & { label:
   return <View style={{ gap: 8 }}><Text style={s.label}>{label}</Text><TextInput ref={ref} accessibilityLabel={label} placeholderTextColor={C.muted} {...props} style={[s.input, props.multiline && { minHeight: 120, textAlignVertical: 'top' }, props.style]} />
     {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}</View>
 }
-export function Empty({ title, body, children, full }: { title: string; body: string; children?: ReactNode; full?: boolean }) {
-  const panel = <View style={[s.card, s.empty]}><Icon name="briefcase-outline" size={36} /><Text style={s.h2}>{title}</Text><Text style={[s.body, { textAlign: 'center' }]}>{body}</Text>{children}</View>
+export function Empty({ title, body, children, full, icon = 'briefcase-outline' }: { title: string; body: string; children?: ReactNode; full?: boolean; icon?: ComponentProps<typeof Ionicons>['name'] }) {
+  const panel = <View style={[s.card, s.empty]}><Icon name={icon} size={52} /><Text style={s.h2}>{title}</Text><Text style={[s.body, { textAlign: 'center' }]}>{body}</Text>{children}</View>
   return full ? <View style={{ padding: 22 }}>{panel}</View> : panel
 }
 export const s = StyleSheet.create({

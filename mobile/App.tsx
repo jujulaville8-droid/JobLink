@@ -46,7 +46,7 @@ function Shell() {
           {id === 'home' ? <HomeScreen active={tab === 'home'} go={setTab} />
             : id === 'jobs' ? <JobsStack active={tab === 'jobs'} signIn={signIn} onChanged={onChanged} />
             : id === 'account' ? <AccountScreen />
-            : <LibraryScreen mode={id} open={setJob} signIn={signIn} revision={revision} />}
+            : <LibraryScreen mode={id} open={setJob} signIn={signIn} revision={revision} browseJobs={() => setTab('jobs')} />}
         </View>)}
     </View>
     <View accessibilityRole="tablist" style={{ flexDirection: 'row', marginHorizontal: 14, marginBottom: 10, padding: 6, borderRadius: 22, backgroundColor: G.dock, borderWidth: 1, borderColor: G.ring, borderTopColor: G.edge, ...glassShadow }}>

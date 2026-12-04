@@ -83,6 +83,12 @@ export function JobsScreen({ open, searchRef, categoryRequest }: { open: (job: J
   const renderItem = useCallback<ListRenderItem<Job>>(({ item }) => <JobCard job={item} open={open} status={jobState.applied.has(item.id) ? 'Applied' : undefined} />, [open, jobState.applied])
   // First load (nothing to show yet): skeleton cards instead of spinner + status text. Refreshes keep the list on screen.
   const firstLoad = busy && !jobs.length && !error
+  const clearFilters = () => { setText(''); setQuery(''); setType(''); setCategory('') }
+  const filtered = !!(query || type || category)
+  const blockers = [query && `"${query}"`, type && (types[type] || type), category].filter(Boolean).join(', ')
+  const empty = filtered
+    ? <Empty icon="search-outline" title={query ? 'No jobs match your search' : 'No jobs match these filters'} body={`Nothing found for ${blockers}. Try changing or clearing them.`}><Button title="Clear filters" onPress={clearFilters} /></Empty>
+    : <Empty icon="briefcase-outline" title="No jobs posted yet" body="New opportunities will appear here as employers post them." />
   return <FlashList ref={listRef} data={jobs} keyExtractor={j => j.id} renderItem={renderItem} extraData={jobState.applied}
     contentContainerStyle={{ padding: 22, paddingBottom: 40 }} ItemSeparatorComponent={Separator}
     refreshing={pulling} onRefresh={() => { setPulling(true); void load().finally(() => setPulling(false)) }}
@@ -101,10 +107,10 @@ export function JobsScreen({ open, searchRef, categoryRequest }: { open: (job: J
           <Text style={[s.pillText, { color: C.white, flexShrink: 1 }]} numberOfLines={1}>Category: {category}</Text><Icon name="close" color={C.white} size={16} />
         </Pressable></View>}
       <View style={[s.row, { justifyContent: 'space-between', minHeight: 20 }]}>{firstLoad ? <View /> : <Text style={s.label}>{busy ? 'Finding opportunities…' : `${count} ${count === 1 ? 'opportunity' : 'opportunities'}`}</Text>}
-        {(query || type || category) && <Pressable accessibilityRole="button" onPress={() => { setText(''); setQuery(''); setType(''); setCategory('') }}><Text style={s.link}>Clear filters</Text></Pressable>}</View>
+        {filtered && <Pressable accessibilityRole="button" onPress={clearFilters}><Text style={s.link}>Clear filters</Text></Pressable>}</View>
       {!!error && <><Text accessibilityRole="alert" style={s.error}>{error}</Text><Button secondary title="Try again" onPress={() => load()} /></>}
     </View>}
-    ListEmptyComponent={firstLoad ? skeletons : !busy && !error ? <Empty title="No matches yet" body="Try another keyword or job type. New opportunities will appear here as employers post them." /> : null}
+    ListEmptyComponent={firstLoad ? skeletons : !busy && !error ? empty : null}
     ListFooterComponent={jobs.length < count ? <Button secondary busy={busy} title="Load more jobs" onPress={() => load(page + 1)} /> : <View style={{ height: 10 }} />}
   />
 }
