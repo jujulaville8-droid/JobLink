@@ -5,7 +5,7 @@ import * as Haptics from 'expo-haptics'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { api, db, SITE } from './client'
 import { useAccount } from './Auth'
-import { getJobs, salary, types, type Job } from './jobs'
+import { clean, getJobs, jobType, salary, types, type Job } from './jobs'
 import { getJobState, hydrateJobState, markApplied, markSaved, useJobState } from './jobState'
 import { useReconnectRetry } from './connectivity'
 import { FilterSheet, type JobFilters } from './FilterSheet'
@@ -13,17 +13,22 @@ import { Button, C, CompanyLogo, Empty, F, Field, G, Icon, PressableScale, s, Sk
 
 export const JobCard = memo(function JobCard({ job, open, status }: { job: Job; open: (job: Job) => void; status?: string }) {
   const onPress = useCallback(() => open(job), [open, job])
-  return <PressableScale accessibilityRole="button" accessibilityLabel={`View ${job.title} at ${job.company?.company_name || 'Employer'}`} onPress={onPress} style={({ pressed }) => [s.card, pressed && { backgroundColor: C.wash }]}>
+  // Every line renders only when its trimmed value is non-empty; the card's gap closes up around hidden lines
+  const company = clean(job.company?.company_name) || 'Employer', location = clean(job.location), title = clean(job.title)
+  const type = jobType(job), pay = salary(job)
+  return <PressableScale accessibilityRole="button" accessibilityLabel={`View ${job.title} at ${company}`} onPress={onPress} style={({ pressed }) => [s.card, pressed && { backgroundColor: C.wash }]}>
     <View style={s.row}>
-      <CompanyLogo name={job.company?.company_name || 'Employer'} uri={job.company?.logo_url} />
-      <View style={{ flex: 1 }}><Text style={s.label}>{job.company?.company_name || 'Employer'}</Text><Text style={[s.body, { fontSize: 13 }]}>{job.location}</Text></View>
+      <CompanyLogo name={company} uri={job.company?.logo_url} />
+      <View style={{ flex: 1 }}><Text style={s.label}>{company}</Text>{!!location && <Text style={[s.body, { fontSize: 13 }]}>{location}</Text>}</View>
       <Icon name="arrow-up-right-box-outline" size={20} />
     </View>
-    <Text style={[s.h2, { fontSize: 19 }]}>{job.title}</Text>
-    <View style={[s.row, { flexWrap: 'wrap' }]}><View style={s.pill}><Text style={s.pillText}>{types[job.job_type] || job.job_type}</Text></View>
-      {status && <View style={[s.pill, { backgroundColor: '#FFF1DD' }]}><Text style={s.pillText}>{status}</Text></View>}
+    {!!title && <Text style={[s.h2, { fontSize: 19 }]}>{title}</Text>}
+    {(!!type || !!status || job.is_featured) && <View style={[s.row, { flexWrap: 'wrap' }]}>
+      {!!type && <View style={s.pill}><Text style={s.pillText}>{type}</Text></View>}
+      {!!status && <View style={[s.pill, { backgroundColor: '#FFF1DD' }]}><Text style={s.pillText}>{status}</Text></View>}
       {job.is_featured && <Text style={s.eyebrow}>FEATURED</Text>}
-    </View><Text style={[s.body, { fontSize: 13 }]}>{salary(job)}</Text>
+    </View>}
+    {!!pay && <Text style={[s.body, { fontSize: 13 }]}>{pay}</Text>}
   </PressableScale>
 })
 const skeletons = <View style={{ gap: 14 }}>{[0, 1, 2, 3, 4].map(i => <SkeletonCard key={i} />)}</View>
@@ -202,16 +207,21 @@ function JobDetailBody({ job, initialSaved, close, signIn, onChanged, closeIcon,
     finally { saving.current = false }
   }
   const canApply = account?.role !== 'employer'
+  // Each row renders only when its trimmed value is non-empty; content's gap closes up around hidden rows.
+  // Inline meta joins only the non-empty parts, so there is never a leading, trailing or doubled separator.
+  const company = clean(job.company?.company_name), title = clean(job.title), description = clean(job.description)
+  const meta = [clean(job.location), jobType(job)].filter(Boolean).join(' · '), pay = salary(job)
   return <>
     <View style={[s.row, { padding: 20, justifyContent: 'space-between' }]}>
       <Pressable accessibilityRole="button" accessibilityLabel="Close job details" onPress={close} style={{ padding: 8 }}><Icon name={closeIcon} /></Pressable><Text style={s.label}>Opportunity</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel="Share job" style={{ padding: 8 }} onPress={() => Share.share({ message: `${job.title} at ${job.company?.company_name || 'JobLinks'} — ${SITE}/jobs/${job.id}`, url: `${SITE}/jobs/${job.id}` }).catch(() => setError('Could not open sharing.'))}><Icon name="share-outline" /></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Share job" style={{ padding: 8 }} onPress={() => Share.share({ message: `${job.title} at ${company || 'JobLinks'} — ${SITE}/jobs/${job.id}`, url: `${SITE}/jobs/${job.id}` }).catch(() => setError('Could not open sharing.'))}><Icon name="share-outline" /></Pressable>
     </View>
     <ScrollView style={{ flex: 1 }} contentContainerStyle={[s.content, canApply && { paddingBottom: 40 + APPLY_BAR_SPACE }]} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-      <Text style={s.eyebrow}>{job.company?.company_name}</Text><Text style={s.h1}>{job.title}</Text>
-      <Text style={s.body}>{job.location} · {types[job.job_type] || job.job_type}</Text><Text style={s.label}>{salary(job)}</Text>
-      <View style={{ height: 1, backgroundColor: C.line }} /><Text style={s.h2}>About the role</Text><Text selectable style={[s.body, { color: C.ink }]}>{job.description}</Text>
-      {job.expires_at && <Text style={s.body}>Closing date: {new Date(job.expires_at).toLocaleDateString(undefined, { timeZone: 'UTC' })}</Text>}
+      {!!company && <Text style={s.eyebrow}>{company}</Text>}{!!title && <Text style={s.h1}>{title}</Text>}
+      {!!meta && <Text style={s.body}>{meta}</Text>}{!!pay && <Text style={s.label}>{pay}</Text>}
+      <View style={{ height: 1, backgroundColor: C.line }} />
+      {!!description && <><Text style={s.h2}>About the role</Text><Text selectable style={[s.body, { color: C.ink }]}>{description}</Text></>}
+      {!!clean(job.expires_at) && <Text style={s.body}>Closing date: {new Date(job.expires_at!).toLocaleDateString(undefined, { timeZone: 'UTC' })}</Text>}
       {!canApply ? <Text style={s.body}>You’re signed in as an employer. Use a job-seeker account to apply.</Text> : <>
         {!applied && session && <Field label="Introduce yourself (optional)" multiline maxLength={5000} value={letter} onChangeText={setLetter} placeholder="Tell the employer why this role interests you." />}
         {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
