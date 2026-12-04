@@ -9,7 +9,7 @@ import Animated from 'react-native-reanimated'
 import { getJobCategories, getJobCounts, getLatestJobs, type CategoryCount, type Job } from './jobs'
 import { requestJobsIntent, useJobState } from './jobState'
 import { useIsOffline, useReconnectRetry } from './connectivity'
-import { Button, C, F, G, glassShadow, Icon, PressableScale, s, SkeletonCard, usePulse } from './ui'
+import { bone, Button, C, F, G, glassShadow, Icon, ICON, PressableScale, RADIUS, s, SIZE, SkeletonCard, SPACE, TYPE, usePulse } from './ui'
 
 export type HomeTarget = 'jobs' | 'saved' | 'applications' | 'account'
 type IconName = ComponentProps<typeof Ionicons>['name']
@@ -19,7 +19,7 @@ const today = () => new Date().toLocaleDateString('en-US', { weekday: 'long', mo
 
 // Harbour photo card with a dark teal wash from the left so the white type stays legible
 function Hero({ date }: { date: string }) {
-  return <View style={{ height: 210, borderRadius: 22, overflow: 'hidden', backgroundColor: C.bgDark, ...glassShadow }}>
+  return <View style={{ height: 210, borderRadius: RADIUS.card, overflow: 'hidden', backgroundColor: C.bgDark, ...glassShadow }}>
     <Image source={require('../assets/home-hero.jpg')} contentFit="cover" transition={200} style={StyleSheet.absoluteFill}
       accessibilityLabel="St. John's harbour, Antigua" accessibilityIgnoresInvertColors />
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -36,10 +36,10 @@ function Hero({ date }: { date: string }) {
         <Rect x="0" y="0" width="100%" height="100%" fill="url(#heroScrim)" />
       </Svg>
     </View>
-    <View style={{ flex: 1, justifyContent: 'flex-end', padding: 20, gap: 8, maxWidth: '78%' }}>
-      <Text style={{ fontFamily: F.semibold, fontSize: 12, letterSpacing: .6, color: C.amber }}>{date}</Text>
+    <View style={{ flex: 1, justifyContent: 'flex-end', padding: SPACE.card, gap: SPACE.sm, maxWidth: '78%' }}>
+      <Text style={{ fontFamily: F.semibold, fontSize: TYPE.caption.fontSize, letterSpacing: .6, color: C.amber }}>{date}</Text>
       <Text accessibilityRole="header" style={{ fontFamily: F.headingBold, fontSize: 27, lineHeight: 32, letterSpacing: -.4, color: C.white }}>Good work.{'\n'}Closer to home.</Text>
-      <Text style={{ fontFamily: F.body, fontSize: 13, lineHeight: 19, color: 'rgba(255,255,255,0.8)' }}>Find your next opportunity in Antigua & Barbuda.</Text>
+      <Text style={{ fontFamily: F.body, ...TYPE.meta, color: 'rgba(255,255,255,0.8)' }}>Find your next opportunity in Antigua & Barbuda.</Text>
     </View>
   </View>
 }
@@ -47,37 +47,37 @@ function Hero({ date }: { date: string }) {
 // Looks like a search field, acts as a shortcut to the Find jobs search
 function SearchBar({ onPress }: { onPress: () => void }) {
   return <PressableScale accessibilityRole="search" accessibilityLabel="Search jobs" accessibilityHint="Opens Find jobs with the search field ready" onPress={onPress}
-    style={({ pressed }) => [styles.glass, { borderRadius: 16, minHeight: 54, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }, pressed && { backgroundColor: G.active }]}>
-    <Icon name="search" color={C.muted} size={20} />
-    <Text style={{ flex: 1, fontFamily: F.body, fontSize: 15, color: C.muted }} numberOfLines={1}>Search jobs, companies...</Text>
-    <View style={{ width: StyleSheet.hairlineWidth, alignSelf: 'stretch', marginVertical: 14, backgroundColor: G.line }} />
-    <View style={[s.row, { gap: 6 }]}><Icon name="options-outline" size={18} /><Text style={{ fontFamily: F.semibold, fontSize: 13, color: C.teal }}>Filter</Text></View>
+    style={({ pressed }) => [styles.glass, { borderRadius: RADIUS.tile, minHeight: SIZE.control, paddingHorizontal: SPACE.lg, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm }, pressed && { backgroundColor: G.active }]}>
+    <Icon name="search" color={C.muted} size={ICON.md} />
+    <Text style={{ flex: 1, fontFamily: F.body, fontSize: TYPE.body.fontSize, color: C.muted }} numberOfLines={1}>Search jobs, companies...</Text>
+    <View style={{ width: StyleSheet.hairlineWidth, alignSelf: 'stretch', marginVertical: SPACE.md, backgroundColor: G.line }} />
+    <View style={[s.row, { gap: SPACE.xs }]}><Icon name="options-outline" size={ICON.sm} /><Text style={{ fontFamily: F.semibold, fontSize: TYPE.meta.fontSize, color: C.teal }}>Filter</Text></View>
   </PressableScale>
 }
 
 function Tile({ icon, tint, color }: { icon: IconName; tint: string; color: string }) {
-  return <View style={{ width: 42, height: 42, borderRadius: 13, backgroundColor: tint, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} color={color} size={21} /></View>
+  return <View style={{ width: SIZE.tile, height: SIZE.tile, borderRadius: RADIUS.control, backgroundColor: tint, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} color={color} size={ICON.md} /></View>
 }
 
 function StatCard({ label, icon, tint, color, value, onPress }: { label: string; icon: IconName; tint: string; color: string; value: number | null; onPress: () => void }) {
   return <PressableScale containerStyle={{ flex: 1 }} accessibilityRole="button" accessibilityLabel={value === null ? label : `${value} ${label}`} onPress={onPress}
-    style={({ pressed }) => [styles.glass, { borderRadius: 20, padding: 16, gap: 14 }, pressed && { backgroundColor: G.active }]}>
-    <View style={[s.row, { justifyContent: 'space-between' }]}><Tile icon={icon} tint={tint} color={color} /><Icon name="arrow-forward" size={18} color={C.muted} /></View>
+    style={({ pressed }) => [styles.glass, styles.tile, pressed && { backgroundColor: G.active }]}>
+    <View style={[s.row, { justifyContent: 'space-between' }]}><Tile icon={icon} tint={tint} color={color} /><Icon name="arrow-forward" size={ICON.sm} color={C.muted} /></View>
     <View style={{ gap: 2 }}>
       {/* Subtle placeholder dash while loading (or if the count could not be fetched) */}
       <View style={{ height: 34, justifyContent: 'center' }}>{value === null
         ? <View style={{ width: 22, height: 3, borderRadius: 2, backgroundColor: 'rgba(10,46,47,0.18)' }} />
         : <Text style={{ fontFamily: F.headingBold, fontSize: 28, lineHeight: 34, color: C.ink }}>{value.toLocaleString()}</Text>}</View>
-      <Text style={{ fontFamily: F.medium, fontSize: 13, color: C.muted }}>{label}</Text>
+      <Text style={[s.meta, { fontFamily: F.medium }]}>{label}</Text>
     </View>
   </PressableScale>
 }
 
 function SectionHeader({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
-  return <View style={[s.row, { justifyContent: 'space-between', marginTop: 6 }]}>
+  return <View style={[s.row, s.section, { justifyContent: 'space-between' }]}>
     <Text accessibilityRole="header" style={s.h2}>{title}</Text>
-    {action && onAction && <Pressable accessibilityRole="link" onPress={onAction} hitSlop={10} style={[s.row, { gap: 4 }]}>
-      <Text style={[s.link, { fontSize: 14 }]}>{action}</Text><Icon name="arrow-forward" size={15} />
+    {action && onAction && <Pressable accessibilityRole="link" onPress={onAction} hitSlop={10} style={[s.row, { gap: SPACE.xs }]}>
+      <Text style={[s.link, { fontSize: TYPE.label.fontSize }]}>{action}</Text><Icon name="arrow-forward" size={ICON.sm} />
     </Pressable>}
   </View>
 }
@@ -86,11 +86,11 @@ type ExploreItem = { label: string; icon: IconName; tint: string; color: string;
 function ExploreGrid({ items }: { items: ExploreItem[] }) {
   const rows: ExploreItem[][] = []
   for (let i = 0; i < items.length; i += 3) rows.push(items.slice(i, i + 3))
-  return <View style={{ gap: 12 }}>{rows.map((row, r) => <View key={r} style={{ flexDirection: 'row', gap: 12 }}>
+  return <View style={{ gap: SPACE.md }}>{rows.map((row, r) => <View key={r} style={{ flexDirection: 'row', gap: SPACE.md }}>
     {row.map(item => <PressableScale key={item.label} containerStyle={{ flex: 1 }} accessibilityRole="button" accessibilityLabel={item.label} onPress={item.onPress}
-      style={({ pressed }) => [styles.glass, { borderRadius: 18, paddingVertical: 16, paddingHorizontal: 8, alignItems: 'center', gap: 10, minHeight: 112 }, pressed && { backgroundColor: G.active }]}>
+      style={({ pressed }) => [styles.glass, { borderRadius: RADIUS.tile, paddingVertical: SPACE.tile, paddingHorizontal: SPACE.sm, alignItems: 'center', gap: SPACE.inner, minHeight: 112 }, pressed && { backgroundColor: G.active }]}>
       <Tile icon={item.icon} tint={item.tint} color={item.color} />
-      <Text style={{ fontFamily: F.semibold, fontSize: 12, lineHeight: 16, color: C.ink, textAlign: 'center' }} numberOfLines={2}>{item.label}</Text>
+      <Text style={{ fontFamily: F.semibold, ...TYPE.caption, color: C.ink, textAlign: 'center' }} numberOfLines={2}>{item.label}</Text>
     </PressableScale>)}
     {/* Keep tiles the same width when the last row is short */}
     {Array.from({ length: 3 - row.length }, (_, i) => <View key={`pad${i}`} style={{ flex: 1 }} />)}
@@ -109,9 +109,9 @@ const CATEGORY_ICONS: Record<string, IconName> = {
 
 function CategorySkeleton() {
   const pulse = usePulse()
-  return <Animated.View accessible={false} importantForAccessibility="no-hide-descendants" style={[styles.glass, styles.categoryTile, pulse]}>
-    <View style={[styles.bone, { width: 42, height: 42, borderRadius: 13 }]} />
-    <View style={{ gap: 8 }}><View style={[styles.bone, { width: '75%', height: 12 }]} /><View style={[styles.bone, { width: '40%', height: 10 }]} /></View>
+  return <Animated.View accessible={false} importantForAccessibility="no-hide-descendants" style={[styles.glass, styles.tile, styles.categoryTile, pulse]}>
+    <View style={[bone, { width: SIZE.tile, height: SIZE.tile, borderRadius: RADIUS.control }]} />
+    <View style={{ gap: SPACE.sm }}><View style={[bone, { width: '75%', height: 12 }]} /><View style={[bone, { width: '40%', height: 10 }]} /></View>
   </Animated.View>
 }
 
@@ -120,17 +120,17 @@ function CategoryGrid({ items, onPick }: { items: CategoryCount[] | null; onPick
   const cells: (CategoryCount | null)[] = items ?? [null, null, null, null]
   const rows: (CategoryCount | null)[][] = []
   for (let i = 0; i < cells.length; i += 2) rows.push(cells.slice(i, i + 2))
-  return <View style={{ gap: 12 }}>{rows.map((row, r) => <View key={r} style={{ flexDirection: 'row', gap: 12 }}>
+  return <View style={{ gap: SPACE.md }}>{rows.map((row, r) => <View key={r} style={{ flexDirection: 'row', gap: SPACE.md }}>
     {row.map((item, c) => {
       if (!item) return <View key={`skeleton${c}`} style={{ flex: 1 }}><CategorySkeleton /></View>
       const { tint, color } = TINTS[(r * 2 + c) % TINTS.length]
       const jobs = `${item.count} ${item.count === 1 ? 'job' : 'jobs'}`
       return <PressableScale key={item.category} containerStyle={{ flex: 1 }} accessibilityRole="button" accessibilityLabel={`${item.category}, ${jobs}`} onPress={() => onPick(item.category)}
-        style={({ pressed }) => [styles.glass, styles.categoryTile, pressed && { backgroundColor: G.active }]}>
+        style={({ pressed }) => [styles.glass, styles.tile, styles.categoryTile, pressed && { backgroundColor: G.active }]}>
         <Tile icon={CATEGORY_ICONS[item.category] ?? 'briefcase'} tint={tint} color={color} />
         <View style={{ gap: 2 }}>
-          <Text style={{ fontFamily: F.semibold, fontSize: 14, lineHeight: 19, color: C.ink }} numberOfLines={2}>{item.category}</Text>
-          <Text style={{ fontFamily: F.medium, fontSize: 13, color: C.muted }}>{jobs}</Text>
+          <Text style={s.label} numberOfLines={2}>{item.category}</Text>
+          <Text style={[s.meta, { fontFamily: F.medium }]}>{jobs}</Text>
         </View>
       </PressableScale>
     })}
@@ -191,11 +191,11 @@ export function HomeScreen({ active, go }: { active: boolean; go: (tab: HomeTarg
     { label: 'About JobLink', icon: 'information-circle-outline', tint: CORAL_TINT, color: C.coral, onPress: () => { void website('/about') } },
   ]
 
-  return <ScrollView contentContainerStyle={[s.content, { gap: 16 }]} showsVerticalScrollIndicator={false}
+  return <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}
     refreshControl={<RefreshControl refreshing={pulling} tintColor={C.teal} colors={[C.teal]} onRefresh={() => { setPulling(true); void load().finally(() => setPulling(false)) }} />}>
     <Hero date={date} />
     <SearchBar onPress={search} />
-    <View style={{ flexDirection: 'row', gap: 12 }}>
+    <View style={{ flexDirection: 'row', gap: SPACE.md }}>
       <StatCard label="Jobs" icon="briefcase-outline" tint={TEAL_TINT} color={C.teal} value={counts?.jobs ?? null} onPress={findJobs} />
       <StatCard label="Companies" icon="business-outline" tint={AMBER_TINT} color={C.warmHover} value={counts?.companies ?? null} onPress={findJobs} />
     </View>
@@ -208,7 +208,7 @@ export function HomeScreen({ active, go }: { active: boolean; go: (tab: HomeTarg
     {/* Offline with nothing loaded: the section steps aside quietly (like Categories) and returns on reconnect */}
     {!(isOffline && !!error && latest === null) && <SectionHeader title="Latest jobs" action="See all jobs" onAction={allJobs} />}
     {/* Rendered straight into this ScrollView (no nested list) so the page scrolls as one */}
-    {latest === null && !error && <View style={{ gap: 14 }}>{[0, 1, 2].map(i => <SkeletonCard key={i} />)}</View>}
+    {latest === null && !error && <View style={{ gap: SPACE.stack }}>{[0, 1, 2].map(i => <SkeletonCard key={i} />)}</View>}
     {!!error && latest === null && !isOffline && <><Text accessibilityRole="alert" style={s.error}>{error}</Text><Button secondary title="Try again" onPress={() => { void load() }} /></>}
     {latest !== null && !latest.length && <Text style={s.body}>New opportunities will appear here as employers post them.</Text>}
     {latest?.map(job => <JobCard key={job.id} job={job} open={open} status={jobState.applied.has(job.id) ? 'Applied' : undefined} />)}
@@ -220,6 +220,7 @@ export function HomeScreen({ active, go }: { active: boolean; go: (tab: HomeTarg
 
 const styles = StyleSheet.create({
   glass: { backgroundColor: G.panel, borderWidth: 1, borderColor: G.ring, borderTopColor: G.edge, ...glassShadow },
-  categoryTile: { borderRadius: 20, padding: 16, gap: 12, minHeight: 132 },
-  bone: { backgroundColor: 'rgba(10,46,47,0.07)', borderRadius: 8 },
+  // Half-width tiles (stats, categories): site card radius, compact tile padding
+  tile: { borderRadius: RADIUS.card, padding: SPACE.tile, gap: SPACE.inner },
+  categoryTile: { minHeight: 132 },
 })

@@ -3,7 +3,7 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, useW
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { countJobs, getJobCategories, types } from './jobs'
-import { Button, C, F, G, Icon, MOTION, s } from './ui'
+import { Button, C, G, Icon, MOTION, RADIUS, s, SIZE, SPACE, TYPE } from './ui'
 
 export type JobFilters = { type: string; category: string }
 const COUNT_DEBOUNCE = 250
@@ -83,29 +83,29 @@ export function FilterSheet({ visible, applied, query, appliedCount, onApply, on
     </Animated.View>
     <Animated.View accessibilityViewIsModal style={[styles.sheet, { maxHeight: height * 0.86 }, sheet]}>
       <View style={styles.grabber} />
-      <View style={[s.row, { justifyContent: 'space-between', paddingHorizontal: 22, paddingTop: 8, paddingBottom: 6 }]}>
+      <View style={[s.row, { justifyContent: 'space-between', paddingHorizontal: SPACE.gutter, paddingTop: SPACE.sm, paddingBottom: SPACE.xs }]}>
         <Text accessibilityRole="header" style={s.h2}>Filters</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Close filters" onPress={onClose} hitSlop={8} style={{ padding: 6 }}><Icon name="close" /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close filters" onPress={onClose} hitSlop={8} style={{ padding: SPACE.sm }}><Icon name="close" /></Pressable>
       </View>
-      <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 8, paddingBottom: 20, gap: 14 }}>
-        <Text style={styles.section}>Category</Text>
+      <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ paddingHorizontal: SPACE.gutter, paddingTop: SPACE.sm, paddingBottom: SPACE.xl, gap: SPACE.md }}>
+        <Text style={s.label}>Category</Text>
         <View style={styles.options}>
           <Option label="All categories" selected={!draft.category} onPress={() => setDraft(d => ({ ...d, category: '' }))} />
-          {categories === null ? <ActivityIndicator color={C.teal} style={{ alignSelf: 'flex-start', marginVertical: 8 }} />
+          {categories === null ? <ActivityIndicator color={C.teal} style={{ alignSelf: 'flex-start', marginVertical: SPACE.sm }} />
             : categoryList.map(c => <Option key={c} label={c} selected={draft.category === c} onPress={() => setDraft(d => ({ ...d, category: c }))} />)}
         </View>
-        {categoryError && <Text style={[s.body, { fontSize: 13 }]}>Could not load categories.</Text>}
-        <Text style={[styles.section, { marginTop: 8 }]}>Job type</Text>
+        {categoryError && <Text style={s.meta}>Could not load categories.</Text>}
+        <Text style={[s.label, s.section]}>Job type</Text>
         <View style={styles.options}>
           {[['', 'All jobs'], ...Object.entries(types)].map(([value, label]) =>
             <Option key={value} label={label} selected={draft.type === value} onPress={() => setDraft(d => ({ ...d, type: value }))} />)}
         </View>
         <Pressable accessibilityRole="button" accessibilityState={{ disabled: isDefault }} disabled={isDefault} hitSlop={8}
-          onPress={() => setDraft({ type: '', category: '' })} style={{ alignSelf: 'flex-start', marginTop: 6, opacity: isDefault ? 0.45 : 1 }}>
+          onPress={() => setDraft({ type: '', category: '' })} style={{ alignSelf: 'flex-start', marginTop: SPACE.sm, opacity: isDefault ? 0.45 : 1 }}>
           <Text style={s.link}>Reset</Text>
         </Pressable>
       </ScrollView>
-      <View style={[styles.footer, { paddingBottom: Math.max(14, insets.bottom) }]}>
+      <View style={[styles.footer, { paddingBottom: Math.max(SPACE.md, insets.bottom) }]}>
         <View style={{ opacity: counting ? 0.75 : 1 }}><Button title={title} onPress={() => onApply(draft)} /></View>
       </View>
     </Animated.View>
@@ -115,15 +115,14 @@ export function FilterSheet({ visible, applied, query, appliedCount, onApply, on
 function Option({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
   return <Pressable accessibilityRole="radio" accessibilityState={{ checked: selected }} onPress={onPress}
     style={[s.pill, styles.option, selected && s.pillActive]}>
-    <Text style={[s.pillText, { fontSize: 14 }, selected && { color: C.white }]}>{label}</Text>
+    <Text style={[s.pillText, TYPE.label, selected && { color: C.white }]}>{label}</Text>
   </Pressable>
 }
 
 const styles = StyleSheet.create({
-  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: C.white, borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: 'hidden' },
-  grabber: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, backgroundColor: G.line, marginTop: 8 },
-  section: { fontFamily: F.semibold, fontSize: 14, color: C.ink },
-  options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  option: { paddingVertical: 10, paddingHorizontal: 14, backgroundColor: C.white, borderWidth: 1, borderColor: G.line },
-  footer: { paddingHorizontal: 22, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: G.line, backgroundColor: C.white },
+  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: C.white, borderTopLeftRadius: RADIUS.card, borderTopRightRadius: RADIUS.card, overflow: 'hidden' },
+  grabber: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, backgroundColor: G.line, marginTop: SPACE.sm },
+  options: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm },
+  option: { minHeight: SIZE.chip, justifyContent: 'center', paddingVertical: SPACE.sm, paddingHorizontal: SPACE.lg, backgroundColor: C.white, borderWidth: 1, borderColor: G.line },
+  footer: { paddingHorizontal: SPACE.gutter, paddingTop: SPACE.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: G.line, backgroundColor: C.white },
 })

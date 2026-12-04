@@ -13,7 +13,7 @@ import { JobsStack } from './src/JobsStack'
 import { HomeScreen } from './src/HomeScreen'
 import { AccountScreen, LibraryScreen } from './src/AccountScreens'
 import { OfflineBanner } from './src/connectivity'
-import { C, Empty, F, G, glassShadow, Icon, s, Wash } from './src/ui'
+import { C, Empty, F, G, glassShadow, Icon, s, SPACE, Wash } from './src/ui'
 import type { Job } from './src/jobs'
 
 const tabs = [
@@ -36,7 +36,7 @@ function Shell() {
   return <View style={{ flex: 1, backgroundColor: C.bg }}><Wash />
   <SafeAreaView style={s.screen} edges={['top', 'bottom']}>
     <StatusBar style="dark" />
-    <View style={[s.row, { paddingHorizontal: 22, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: G.line, backgroundColor: G.header }]}>
+    <View style={[s.row, { paddingHorizontal: SPACE.gutter, paddingVertical: SPACE.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: G.line, backgroundColor: G.header }]}>
       <Image source={require('./assets/joblink-icon.png')} style={{ width: 36, height: 36 }} resizeMode="contain" accessibilityLabel="JobLinks" />
       <Text style={{ fontFamily: F.headingBold, color: C.teal, fontSize: 22, letterSpacing: -.3 }}>JobLinks</Text>
       <View style={{ flex: 1 }} /><Text style={{ fontFamily: F.medium, fontSize: 10, letterSpacing: 1.5, color: C.muted }}>ANTIGUA & BARBUDA</Text>

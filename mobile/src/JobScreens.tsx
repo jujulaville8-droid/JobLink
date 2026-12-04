@@ -9,7 +9,7 @@ import { clean, getJobs, jobType, salary, types, type Job } from './jobs'
 import { getJobState, hydrateJobState, markApplied, markSaved, useJobState } from './jobState'
 import { useReconnectRetry } from './connectivity'
 import { FilterSheet, type JobFilters } from './FilterSheet'
-import { Button, C, CompanyLogo, Empty, F, Field, G, Icon, PressableScale, s, SkeletonCard, Wash } from './ui'
+import { Button, C, CompanyLogo, Empty, F, Field, G, Icon, ICON, PressableScale, s, SIZE, SkeletonCard, SPACE, TYPE, Wash } from './ui'
 
 export const JobCard = memo(function JobCard({ job, open, status }: { job: Job; open: (job: Job) => void; status?: string }) {
   const onPress = useCallback(() => open(job), [open, job])
@@ -19,20 +19,20 @@ export const JobCard = memo(function JobCard({ job, open, status }: { job: Job; 
   return <PressableScale accessibilityRole="button" accessibilityLabel={`View ${job.title} at ${company}`} onPress={onPress} style={({ pressed }) => [s.card, pressed && { backgroundColor: C.wash }]}>
     <View style={s.row}>
       <CompanyLogo name={company} uri={job.company?.logo_url} />
-      <View style={{ flex: 1 }}><Text style={s.label}>{company}</Text>{!!location && <Text style={[s.body, { fontSize: 13 }]}>{location}</Text>}</View>
-      <Icon name="arrow-up-right-box-outline" size={20} />
+      <View style={{ flex: 1 }}><Text style={s.label}>{company}</Text>{!!location && <Text style={s.meta}>{location}</Text>}</View>
+      <Icon name="arrow-up-right-box-outline" size={ICON.md} />
     </View>
-    {!!title && <Text style={[s.h2, { fontSize: 19 }]}>{title}</Text>}
+    {!!title && <Text style={s.cardTitle}>{title}</Text>}
     {(!!type || !!status || job.is_featured) && <View style={[s.row, { flexWrap: 'wrap' }]}>
       {!!type && <View style={s.pill}><Text style={s.pillText}>{type}</Text></View>}
       {!!status && <View style={[s.pill, { backgroundColor: '#FFF1DD' }]}><Text style={s.pillText}>{status}</Text></View>}
       {job.is_featured && <Text style={s.eyebrow}>FEATURED</Text>}
     </View>}
-    {!!pay && <Text style={[s.body, { fontSize: 13 }]}>{pay}</Text>}
+    {!!pay && <Text style={s.meta}>{pay}</Text>}
   </PressableScale>
 })
-const skeletons = <View style={{ gap: 14 }}>{[0, 1, 2, 3, 4].map(i => <SkeletonCard key={i} />)}</View>
-const Separator = () => <View style={{ height: 14 }} />
+const skeletons = <View style={{ gap: SPACE.stack }}>{[0, 1, 2, 3, 4].map(i => <SkeletonCard key={i} />)}</View>
+const Separator = () => <View style={{ height: SPACE.stack }} />
 const SEARCH_DEBOUNCE = 250
 
 // A category picked on Home (empty category = "All jobs", a full filter reset). `id` changes on every tap so each request is applied once.
@@ -108,20 +108,20 @@ export function JobsScreen({ open, searchRef, categoryRequest, active = true }: 
     ? <Empty icon="search-outline" title={query ? 'No jobs match your search' : 'No jobs match these filters'} body={`Nothing found for ${blockers}. Try changing or clearing them.`}><Button title="Clear filters" onPress={clearFilters} /></Empty>
     : <Empty icon="briefcase-outline" title="No jobs posted yet" body="New opportunities will appear here as employers post them." />
   return <><FlashList ref={listRef} data={jobs} keyExtractor={j => j.id} renderItem={renderItem} extraData={jobState.applied}
-    contentContainerStyle={{ padding: 22, paddingBottom: 40 }} ItemSeparatorComponent={Separator}
+    contentContainerStyle={{ padding: SPACE.gutter, paddingBottom: SPACE.huge }} ItemSeparatorComponent={Separator}
     refreshing={pulling} onRefresh={() => { setPulling(true); void load().finally(() => setPulling(false)) }}
     keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
-    ListHeaderComponent={<View style={{ gap: 18, marginBottom: 20 }}>
+    ListHeaderComponent={<View style={{ gap: SPACE.stack, marginBottom: SPACE.stack }}>
       <Text style={s.eyebrow}>YOUR NEXT CHAPTER</Text><Text style={s.h1}>Good work.{'\n'}Closer to home.</Text>
       <Text style={s.body}>Find your next opportunity in Antigua & Barbuda.</Text>
-      <View style={[s.row, { alignItems: 'flex-end', gap: 8 }]}><View style={{ flex: 1 }}><Field ref={searchRef} label="Search jobs" value={text} onChangeText={setText} placeholder="Role, company or keyword" returnKeyType="search" onSubmitEditing={submit} autoCorrect={false} /></View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Search" onPress={submit} style={[s.button, { width: 52 }]}><Icon name="search" color={C.white} /></Pressable>
+      <View style={[s.row, { alignItems: 'flex-end', gap: SPACE.sm }]}><View style={{ flex: 1 }}><Field ref={searchRef} label="Search jobs" value={text} onChangeText={setText} placeholder="Role, company or keyword" returnKeyType="search" onSubmitEditing={submit} autoCorrect={false} /></View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Search" onPress={submit} style={[s.button, { width: SIZE.control, paddingHorizontal: 0 }]}><Icon name="search" color={C.white} size={ICON.md} /></Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={activeFilters ? `Filter, ${activeFilters}` : 'Filter'} onPress={() => setSheetOpen(true)}
           style={({ pressed }) => [s.button, s.chip, styles.filterButton, pressed && { backgroundColor: G.active }]}>
-          <Icon name="options-outline" size={20} /><Text style={[s.buttonText, { color: C.teal, fontSize: 15 }]}>Filter</Text>
+          <Icon name="options-outline" size={ICON.md} /><Text style={[s.buttonText, { color: C.teal }]}>Filter</Text>
           {activeFilters > 0 && <View style={styles.badge}><Text style={styles.badgeText}>{activeFilters}</Text></View>}
         </Pressable></View>
-      {activeFilters > 0 && <View style={[s.row, { flexWrap: 'wrap', gap: 8 }]}>
+      {activeFilters > 0 && <View style={[s.row, { flexWrap: 'wrap', gap: SPACE.sm }]}>
         {!!category && <FilterChip label={`Category: ${category}`} onRemove={() => setCategory('')} />}
         {!!type && <FilterChip label={`Job type: ${types[type] || type}`} onRemove={() => setType('')} />}
       </View>}
@@ -130,7 +130,8 @@ export function JobsScreen({ open, searchRef, categoryRequest, active = true }: 
       {!!error && <><Text accessibilityRole="alert" style={s.error}>{error}</Text><Button secondary title="Try again" onPress={() => load()} /></>}
     </View>}
     ListEmptyComponent={firstLoad ? skeletons : !busy && !error ? empty : null}
-    ListFooterComponent={jobs.length < count ? <Button secondary busy={busy} title="Load more jobs" onPress={() => load(page + 1)} /> : <View style={{ height: 10 }} />}
+    ListFooterComponent={jobs.length < count ? <Button secondary busy={busy} title="Load more jobs" onPress={() => load(page + 1)} /> : null}
+    ListFooterComponentStyle={{ paddingTop: SPACE.stack }}
   />
     <FilterSheet visible={sheetOpen} applied={{ type, category }} query={query} appliedCount={busy || error ? null : count} onApply={applyFilters} onClose={closeSheet} />
   </>
@@ -138,14 +139,14 @@ export function JobsScreen({ open, searchRef, categoryRequest, active = true }: 
 // Removable chip for one active filter; the x clears just that filter
 function FilterChip({ label, onRemove }: { label: string; onRemove: () => void }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={`${label}. Remove filter`} onPress={onRemove} hitSlop={6}
-    style={[s.pill, s.pillActive, s.row, { gap: 6, paddingVertical: 9, maxWidth: '100%' }]}>
-    <Text style={[s.pillText, { color: C.white, flexShrink: 1 }]} numberOfLines={1}>{label}</Text><Icon name="close" color={C.white} size={16} />
+    style={[s.pill, s.pillActive, s.row, { gap: SPACE.xs, paddingVertical: SPACE.sm, maxWidth: '100%' }]}>
+    <Text style={[s.pillText, { color: C.white, flexShrink: 1 }]} numberOfLines={1}>{label}</Text><Icon name="close" color={C.white} size={ICON.sm} />
   </Pressable>
 }
 const styles = StyleSheet.create({
-  filterButton: { flexDirection: 'row', gap: 6, paddingHorizontal: 14, borderRadius: 12 },
+  filterButton: { flexDirection: 'row', gap: SPACE.sm },
   badge: { position: 'absolute', top: -6, right: -6, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: C.amber, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: C.white },
-  badgeText: { fontFamily: F.bold, fontSize: 11, color: C.white },
+  badgeText: { fontFamily: F.bold, fontSize: TYPE.eyebrow.fontSize, color: C.white },
 })
 
 type DetailProps = { job: Job; initialSaved: boolean; close: () => void; signIn: () => void; onChanged: () => void }
@@ -212,15 +213,15 @@ function JobDetailBody({ job, initialSaved, close, signIn, onChanged, closeIcon,
   const company = clean(job.company?.company_name), title = clean(job.title), description = clean(job.description)
   const meta = [clean(job.location), jobType(job)].filter(Boolean).join(' · '), pay = salary(job)
   return <>
-    <View style={[s.row, { padding: 20, justifyContent: 'space-between' }]}>
+    <View style={[s.row, { paddingHorizontal: SPACE.gutter, paddingVertical: SPACE.xl, justifyContent: 'space-between' }]}>
       <Pressable accessibilityRole="button" accessibilityLabel="Close job details" onPress={close} style={{ padding: 8 }}><Icon name={closeIcon} /></Pressable><Text style={s.label}>Opportunity</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel="Share job" style={{ padding: 8 }} onPress={() => Share.share({ message: `${job.title} at ${company || 'JobLinks'} — ${SITE}/jobs/${job.id}`, url: `${SITE}/jobs/${job.id}` }).catch(() => setError('Could not open sharing.'))}><Icon name="share-outline" /></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Share job" style={{ padding: 8 }} onPress={() => Share.share({ message: `${job.title} at ${company || 'JobLinks'}, ${SITE}/jobs/${job.id}`, url: `${SITE}/jobs/${job.id}` }).catch(() => setError('Could not open sharing.'))}><Icon name="share-outline" /></Pressable>
     </View>
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={[s.content, canApply && { paddingBottom: 40 + APPLY_BAR_SPACE }]} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={[s.content, canApply && { paddingBottom: SPACE.huge + APPLY_BAR_SPACE }]} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       {!!company && <Text style={s.eyebrow}>{company}</Text>}{!!title && <Text style={s.h1}>{title}</Text>}
       {!!meta && <Text style={s.body}>{meta}</Text>}{!!pay && <Text style={s.label}>{pay}</Text>}
       <View style={{ height: 1, backgroundColor: C.line }} />
-      {!!description && <><Text style={s.h2}>About the role</Text><Text selectable style={[s.body, { color: C.ink }]}>{description}</Text></>}
+      {!!description && <><Text style={[s.h2, s.section]}>About the role</Text><Text selectable style={[s.body, { color: C.ink }]}>{description}</Text></>}
       {!!clean(job.expires_at) && <Text style={s.body}>Closing date: {new Date(job.expires_at!).toLocaleDateString(undefined, { timeZone: 'UTC' })}</Text>}
       {!canApply ? <Text style={s.body}>You’re signed in as an employer. Use a job-seeker account to apply.</Text> : <>
         {!applied && session && <Field label="Introduce yourself (optional)" multiline maxLength={5000} value={letter} onChangeText={setLetter} placeholder="Tell the employer why this role interests you." />}
@@ -228,7 +229,7 @@ function JobDetailBody({ job, initialSaved, close, signIn, onChanged, closeIcon,
         <Button secondary title={saved ? 'Remove from saved jobs' : 'Save for later'} disabled={!!busy} onPress={toggleSave} />
       </>}
     </ScrollView>
-    {canApply && <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 22, paddingTop: 12, paddingBottom: Math.max(12, bottomInset), backgroundColor: G.header, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: G.line }}>
+    {canApply && <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: SPACE.gutter, paddingTop: SPACE.md, paddingBottom: Math.max(SPACE.md, bottomInset), backgroundColor: G.header, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: G.line }}>
       <Button title={applied ? 'Application submitted' : session ? 'Apply for this job' : 'Sign in to apply'} icon={applied ? 'checkmark-circle' : undefined} busy={busy === 'apply'} disabled={applied || !!busy} onPress={() => {
         if (!session) { close(); signIn(); return }
         Alert.alert('Send your application?', 'Your profile and introduction will be shared with the employer or JobLinks hiring team.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Send application', onPress: () => { void apply() } }])
@@ -236,8 +237,8 @@ function JobDetailBody({ job, initialSaved, close, signIn, onChanged, closeIcon,
     </View>}
   </>
 }
-// Bar height (12 top + 52 button) plus a little breathing room; the safe-area part is added on top where it applies
-const APPLY_BAR_SPACE = 76
+// Bar height (12 top + 52 button + 12 bottom); the safe-area part is added on top where it applies
+const APPLY_BAR_SPACE = SPACE.md + SIZE.control + SPACE.md
 
 // Stack screen variant (Find jobs tab). Lives inside the tab shell, above the tab dock, which already owns the
 // home-indicator inset, so the bar uses its 12pt minimum here instead of adding the inset a second time.

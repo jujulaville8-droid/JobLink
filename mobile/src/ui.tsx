@@ -21,6 +21,26 @@ export const G = {
   line: 'rgba(10,46,47,0.12)', panel: 'rgba(255,255,255,0.72)', ring: 'rgba(255,255,255,0.55)', edge: 'rgba(255,255,255,0.85)',
   header: 'rgba(255,255,255,0.84)', dock: 'rgba(255,255,255,0.8)', active: 'rgba(255,255,255,0.92)', field: 'rgba(255,255,255,0.65)', chip: 'rgba(255,255,255,0.5)',
 }
+// Layout tokens. Spacing sits on a 4 point grid; the named steps are what screens should reach for.
+export const SPACE = {
+  xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32, huge: 40,
+  gutter: 20, // horizontal screen padding (screens, sheet, header, banners, sticky bars)
+  card: 20, // internal padding of full-width cards
+  tile: 16, // internal padding of compact half and third width tiles
+  stack: 16, // vertical gap between cards, sections and list rows
+  inner: 12, // gap between elements inside a card or tile
+  section: 8, // extra space above a section header, on top of the stack gap
+} as const
+// Card radius 22 (site glass), compact tile 16, controls 12 (site button radius)
+export const RADIUS = { sm: 8, control: 12, tile: 16, card: 22, pill: 999 } as const
+export const SIZE = { control: 52, chip: 40, logo: 44, tile: 42 } as const
+export const ICON = { sm: 16, md: 20, lg: 22, hero: 52 } as const
+// Type scale: size and line height pairs
+export const TYPE = {
+  display: { fontSize: 34, lineHeight: 41 }, title: { fontSize: 21, lineHeight: 28 }, cardTitle: { fontSize: 19, lineHeight: 25 },
+  body: { fontSize: 16, lineHeight: 25 }, callout: { fontSize: 15, lineHeight: 21 }, label: { fontSize: 14, lineHeight: 20 },
+  meta: { fontSize: 13, lineHeight: 18 }, caption: { fontSize: 12, lineHeight: 16 }, eyebrow: { fontSize: 11 },
+} as const
 // Android draws elevation as an opaque grey slab under translucent fills, so glass keeps its shadow on iOS only
 export const glassShadow = Platform.select({
   ios: { shadowColor: C.bgDark, shadowOpacity: .18, shadowOffset: { width: 0, height: 12 }, shadowRadius: 24 },
@@ -44,7 +64,7 @@ export function Wash() {
   </View>
 }
 export const shadow = { shadowColor: C.teal, shadowOpacity: .08, shadowOffset: { width: 0, height: 4 }, shadowRadius: 12, elevation: 2 }
-export function Icon({ name, color = C.teal, size = 22 }: { name: ComponentProps<typeof Ionicons>['name']; color?: string; size?: number }) {
+export function Icon({ name, color = C.teal, size = ICON.lg }: { name: ComponentProps<typeof Ionicons>['name']; color?: string; size?: number }) {
   return <Ionicons name={name} color={color} size={size} />
 }
 // Motion tokens: decelerate curve for things entering, standard curve for things moving, one no-bounce spring
@@ -69,8 +89,8 @@ export function Button({ title, onPress, secondary, busy, disabled, icon }: { ti
   const color = secondary ? C.teal : C.white
   return <PressableScale accessibilityRole="button" accessibilityState={{ disabled: !!disabled || !!busy }} disabled={busy || disabled} onPress={onPress}
     style={({ pressed }) => [s.button, secondary && s.secondary, (pressed || busy || disabled) && { opacity: .65 }]}>
-    {busy ? <ActivityIndicator color={color} /> : <View style={[s.row, { gap: 8 }]}>
-      {icon && <Animated.View entering={FadeIn.duration(220).easing(MOTION.enter)}><Icon name={icon} color={color} size={20} /></Animated.View>}
+    {busy ? <ActivityIndicator color={color} /> : <View style={[s.row, { gap: SPACE.sm }]}>
+      {icon && <Animated.View entering={FadeIn.duration(220).easing(MOTION.enter)}><Icon name={icon} color={color} size={ICON.md} /></Animated.View>}
       <Text style={[s.buttonText, secondary && { color: C.teal }]}>{title}</Text>
     </View>}
   </PressableScale>
@@ -84,9 +104,9 @@ function initials(name: string) {
 export function CompanyLogo({ name, uri }: { name: string; uri?: string | null }) {
   const [failedUri, setFailedUri] = useState<string | null>(null)
   if (uri && failedUri !== uri) return <Image source={{ uri }} recyclingKey={uri} cachePolicy="memory-disk" transition={150} contentFit="cover"
-    style={{ height: 44, width: 44, borderRadius: 12 }} onError={() => setFailedUri(uri)} accessibilityIgnoresInvertColors />
-  return <View style={{ height: 44, width: 44, borderRadius: 12, backgroundColor: C.wash, borderWidth: StyleSheet.hairlineWidth, borderColor: G.line, alignItems: 'center', justifyContent: 'center' }}>
-    <Text style={{ fontFamily: F.semibold, color: C.teal, fontSize: 15 }}>{initials(name)}</Text>
+    style={{ height: SIZE.logo, width: SIZE.logo, borderRadius: RADIUS.control }} onError={() => setFailedUri(uri)} accessibilityIgnoresInvertColors />
+  return <View style={{ height: SIZE.logo, width: SIZE.logo, borderRadius: RADIUS.control, backgroundColor: C.wash, borderWidth: StyleSheet.hairlineWidth, borderColor: G.line, alignItems: 'center', justifyContent: 'center' }}>
+    <Text style={{ fontFamily: F.semibold, color: C.teal, fontSize: TYPE.callout.fontSize }}>{initials(name)}</Text>
   </View>
 }
 // Slow opacity pulse for loading placeholders (1.4s loop); static when the OS asks for reduced motion
@@ -99,14 +119,14 @@ export function usePulse() {
   }, [reduced])
   return useAnimatedStyle(() => ({ opacity: opacity.value }))
 }
-const bone = { backgroundColor: 'rgba(10,46,47,0.07)', borderRadius: 8 }
+export const bone = { backgroundColor: 'rgba(10,46,47,0.07)', borderRadius: RADIUS.sm }
 export function SkeletonCard() {
   const pulse = usePulse()
   return <Animated.View accessible={false} importantForAccessibility="no-hide-descendants" style={[s.card, pulse]}>
-    <View style={s.row}><View style={[bone, { width: 44, height: 44, borderRadius: 12 }]} />
-      <View style={{ flex: 1, gap: 8 }}><View style={[bone, { width: '55%', height: 12 }]} /><View style={[bone, { width: '35%', height: 10 }]} /></View></View>
+    <View style={s.row}><View style={[bone, { width: SIZE.logo, height: SIZE.logo, borderRadius: RADIUS.control }]} />
+      <View style={{ flex: 1, gap: SPACE.sm }}><View style={[bone, { width: '55%', height: 12 }]} /><View style={[bone, { width: '35%', height: 10 }]} /></View></View>
     <View style={[bone, { width: '80%', height: 18 }]} />
-    <View style={s.row}><View style={[bone, { width: 76, height: 26, borderRadius: 30 }]} /><View style={[bone, { width: 56, height: 26, borderRadius: 30 }]} /></View>
+    <View style={s.row}><View style={[bone, { width: 76, height: 28, borderRadius: RADIUS.pill }]} /><View style={[bone, { width: 56, height: 28, borderRadius: RADIUS.pill }]} /></View>
   </Animated.View>
 }
 export function SkeletonBlock({ height = 120 }: { height?: number }) {
@@ -114,26 +134,30 @@ export function SkeletonBlock({ height = 120 }: { height?: number }) {
   return <Animated.View accessible={false} importantForAccessibility="no-hide-descendants" style={[s.card, { height }, pulse]} />
 }
 export function Field({ label, error, ref, ...props }: TextInputProps & { label: string; error?: string; ref?: Ref<TextInput> }) {
-  return <View style={{ gap: 8 }}><Text style={s.label}>{label}</Text><TextInput ref={ref} accessibilityLabel={label} placeholderTextColor={C.muted} {...props} style={[s.input, props.multiline && { minHeight: 120, textAlignVertical: 'top' }, props.style]} />
+  return <View style={{ gap: SPACE.sm }}><Text style={s.label}>{label}</Text><TextInput ref={ref} accessibilityLabel={label} placeholderTextColor={C.muted} {...props} style={[s.input, props.multiline && { minHeight: 120, textAlignVertical: 'top' }, props.style]} />
     {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}</View>
 }
 export function Empty({ title, body, children, full, icon = 'briefcase-outline' }: { title: string; body: string; children?: ReactNode; full?: boolean; icon?: ComponentProps<typeof Ionicons>['name'] }) {
-  const panel = <View style={[s.card, s.empty]}><Icon name={icon} size={52} /><Text style={s.h2}>{title}</Text><Text style={[s.body, { textAlign: 'center' }]}>{body}</Text>{children}</View>
-  return full ? <View style={{ padding: 22 }}>{panel}</View> : panel
+  const panel = <View style={[s.card, s.empty]}><Icon name={icon} size={ICON.hero} /><Text style={s.h2}>{title}</Text><Text style={[s.body, { textAlign: 'center' }]}>{body}</Text>{children}</View>
+  return full ? <View style={{ padding: SPACE.gutter }}>{panel}</View> : panel
 }
 export const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: 'transparent' }, content: { padding: 22, gap: 20, paddingBottom: 40 },
-  h1: { fontFamily: F.headingBold, fontSize: 34, lineHeight: 41, letterSpacing: -.5, color: C.ink },
-  h2: { fontFamily: F.heading, fontSize: 21, lineHeight: 28, letterSpacing: -.2, color: C.ink },
-  body: { fontFamily: F.body, fontSize: 16, lineHeight: 25, color: C.muted }, eyebrow: { fontFamily: F.semibold, fontSize: 11, letterSpacing: 1.8, color: C.teal },
-  card: { backgroundColor: G.panel, borderRadius: 22, padding: 20, borderWidth: 1, borderColor: G.ring, borderTopColor: G.edge, gap: 13, ...glassShadow },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 }, label: { fontFamily: F.semibold, fontSize: 14, color: C.ink },
-  input: { fontFamily: F.body, backgroundColor: G.field, borderWidth: 1, borderColor: G.ring, borderRadius: 12, padding: 15, fontSize: 16, color: C.ink },
-  button: { backgroundColor: C.teal, borderRadius: 12, minHeight: 52, alignItems: 'center', justifyContent: 'center', padding: 14 },
-  secondary: { backgroundColor: C.wash }, buttonText: { fontFamily: F.semibold, color: C.white, fontSize: 16 },
-  pill: { paddingVertical: 7, paddingHorizontal: 12, borderRadius: 30, backgroundColor: C.wash },
+  screen: { flex: 1, backgroundColor: 'transparent' }, content: { padding: SPACE.gutter, gap: SPACE.stack, paddingBottom: SPACE.huge },
+  h1: { fontFamily: F.headingBold, ...TYPE.display, letterSpacing: -.5, color: C.ink },
+  h2: { fontFamily: F.heading, ...TYPE.title, letterSpacing: -.2, color: C.ink },
+  // Section header: h2 with a little extra air above it, on top of the stack gap
+  section: { marginTop: SPACE.section },
+  cardTitle: { fontFamily: F.heading, ...TYPE.cardTitle, letterSpacing: -.2, color: C.ink },
+  body: { fontFamily: F.body, ...TYPE.body, color: C.muted }, eyebrow: { fontFamily: F.semibold, ...TYPE.eyebrow, letterSpacing: 1.8, color: C.teal },
+  meta: { fontFamily: F.body, ...TYPE.meta, color: C.muted }, caption: { fontFamily: F.body, ...TYPE.caption, color: C.muted },
+  card: { backgroundColor: G.panel, borderRadius: RADIUS.card, padding: SPACE.card, borderWidth: 1, borderColor: G.ring, borderTopColor: G.edge, gap: SPACE.inner, ...glassShadow },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md }, label: { fontFamily: F.semibold, ...TYPE.label, color: C.ink },
+  input: { fontFamily: F.body, backgroundColor: G.field, borderWidth: 1, borderColor: G.ring, borderRadius: RADIUS.control, minHeight: SIZE.control, paddingHorizontal: SPACE.lg, paddingVertical: SPACE.md, fontSize: TYPE.body.fontSize, color: C.ink },
+  button: { backgroundColor: C.teal, borderRadius: RADIUS.control, minHeight: SIZE.control, alignItems: 'center', justifyContent: 'center', paddingHorizontal: SPACE.lg, paddingVertical: SPACE.md },
+  secondary: { backgroundColor: C.wash }, buttonText: { fontFamily: F.semibold, color: C.white, fontSize: TYPE.body.fontSize },
+  pill: { paddingVertical: 6, paddingHorizontal: SPACE.md, borderRadius: RADIUS.pill, backgroundColor: C.wash },
   chip: { backgroundColor: G.chip, borderWidth: 1, borderColor: G.ring }, pillActive: { backgroundColor: C.teal, borderColor: C.teal },
-  pillText: { fontFamily: F.medium, color: C.teal, fontSize: 12 }, empty: { alignItems: 'center', padding: 28, gap: 16 },
-  error: { fontFamily: F.medium, color: C.red, backgroundColor: G.panel, borderWidth: 1, borderColor: G.ring, padding: 14, borderRadius: 12, fontSize: 15, overflow: 'hidden' },
+  pillText: { fontFamily: F.medium, color: C.teal, ...TYPE.caption }, empty: { alignItems: 'center', padding: 28, gap: SPACE.lg },
+  error: { fontFamily: F.medium, color: C.red, backgroundColor: G.panel, borderWidth: 1, borderColor: G.ring, paddingHorizontal: SPACE.lg, paddingVertical: SPACE.md, borderRadius: RADIUS.control, ...TYPE.callout, overflow: 'hidden' },
   link: { fontFamily: F.medium, color: C.teal },
 })

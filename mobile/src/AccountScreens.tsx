@@ -6,7 +6,7 @@ import { useAccount } from './Auth'
 import { fields, type Job } from './jobs'
 import { JobCard } from './JobScreens'
 import { useReconnectRetry } from './connectivity'
-import { Button, C, Empty, Field, s, SkeletonBlock } from './ui'
+import { Button, C, Empty, Field, s, SkeletonBlock, SPACE } from './ui'
 
 const validEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())
 export async function website(path: string) {
@@ -50,7 +50,7 @@ export function LibraryScreen({ mode, active = true, open, signIn, revision, bro
   if (account?.role === 'employer') return <Empty full title="Your employer workspace" body="Review your vacancies and manage hiring from the Account tab." />
   return <ScrollView contentContainerStyle={s.content}><Text style={s.eyebrow}>{mode === 'saved' ? 'SAVED JOBS' : 'APPLICATIONS'}</Text><Text style={s.h1}>{title}</Text>
     <Text style={s.body}>{mode === 'saved' ? 'The opportunities you want to come back to.' : 'Track the latest status shared by each employer.'}</Text>
-    {busy && !items.length && <View style={{ gap: 20 }}>{[0, 1, 2].map(i => <SkeletonBlock key={i} height={150} />)}</View>}{!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
+    {busy && !items.length && <View style={{ gap: SPACE.stack }}>{[0, 1, 2].map(i => <SkeletonBlock key={i} height={150} />)}</View>}{!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
     {!busy && !error && !items.length && (mode === 'saved'
       ? <Empty icon="bookmark-outline" title="No saved jobs yet" body="Use Save for later on any job and it will appear here.">{browseJobs && <Button title="Browse jobs" onPress={browseJobs} />}</Empty>
       : <Empty icon="paper-plane-outline" title="You have not applied yet" body="Jobs you apply to will show here with their status.">{browseJobs && <Button title="Find jobs" onPress={browseJobs} />}</Empty>)}
@@ -132,17 +132,17 @@ export function AccountScreen() {
       <Button title="Sign in" busy={busy} disabled={!canSignIn} onPress={signIn} />
       <Button secondary title="Create an account on JobLinks" onPress={() => website('/signup')} />
       <Button secondary title="Forgot your password?" onPress={() => website('/forgot-password')} />
-      <Text style={[s.body, { fontSize: 13 }]}>Account creation and password recovery open the secure JobLinks website. After verifying your email, return here to sign in.</Text>
+      <Text style={s.meta}>Account creation and password recovery open the secure JobLinks website. After verifying your email, return here to sign in.</Text>
     </> : <>
       <Text style={s.body}>{session.user.email}</Text>
       {account?.role === 'employer' ? <>
         <Text style={s.body}>Your vacancies, connected to the same employer account you use on the website.</Text>
-        {listings.map(item => <View key={item.id} style={s.card}><Text style={s.h2}>{item.title}</Text><Text style={s.pillText}>{item.status.replaceAll('_', ' ')}</Text></View>)}
+        {listings.map(item => <View key={item.id} style={s.card}><Text style={s.cardTitle}>{item.title}</Text><Text style={s.pillText}>{item.status.replaceAll('_', ' ')}</Text></View>)}
         <Button title="Manage vacancies and applicants" onPress={() => website('/my-listings')} />
         <Button secondary title="Send us a vacancy" onPress={() => website('/employers/hiring-help')} />
-        <Text style={[s.body, { fontSize: 13 }]}>Hiring tools open on the website. You may need to sign in there separately.</Text>
+        <Text style={s.meta}>Hiring tools open on the website. You may need to sign in there separately.</Text>
       </> : profileReady ? <>
-        <Text style={s.h2}>Your candidate profile</Text>
+        <Text style={[s.h2, s.section]}>Your candidate profile</Text>
         <Field label="First name" value={profile.first_name || ''} onChangeText={v => setProfile(p => ({ ...p, first_name: v }))} autoComplete="given-name" textContentType="givenName"
           returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => lastNameRef.current?.focus()} />
         <Field ref={lastNameRef} label="Last name" value={profile.last_name || ''} onChangeText={v => setProfile(p => ({ ...p, last_name: v }))} autoComplete="family-name" textContentType="familyName"
@@ -162,6 +162,6 @@ export function AccountScreen() {
     <View style={{ height: 1, backgroundColor: C.line }} /><Button secondary title="Privacy policy" onPress={() => website('/privacy')} />
     <Button secondary title="Terms of use" onPress={() => website('/terms')} />
     <Button secondary title="Contact JobLinks" onPress={() => { void Linking.openURL('mailto:jujulaville8@gmail.com?subject=JobLinks%20app%20support').catch(() => Alert.alert('Contact JobLinks', 'Email jujulaville8@gmail.com')) }} />
-    <Text style={[s.body, { textAlign: 'center', fontSize: 12 }]}>JobLinks · Made for Antigua & Barbuda</Text>
+    <Text style={[s.caption, { textAlign: 'center' }]}>JobLinks · Made for Antigua & Barbuda</Text>
   </ScrollView>
 }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { AccessibilityInfo, Text, View } from 'react-native'
 import NetInfo, { type NetInfoState } from '@react-native-community/netinfo'
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
-import { C, F, Icon, MOTION } from './ui'
+import { C, F, Icon, ICON, MOTION, SPACE, TYPE } from './ui'
 
 // One shared NetInfo subscription for the whole app. Offline means no network at all, or a network that is
 // known not to reach the internet; an unknown reachability (null, still checking) is treated as online.
@@ -61,9 +61,9 @@ export function OfflineBanner() {
   return <Animated.View pointerEvents="none" accessible={isOffline} accessibilityLabel={OFFLINE_TEXT} accessibilityElementsHidden={!isOffline}
     importantForAccessibility={isOffline ? 'yes' : 'no-hide-descendants'} style={[{ overflow: 'hidden', backgroundColor: C.bgDark }, animated]}>
     <View onLayout={e => { height.value = e.nativeEvent.layout.height }}
-      style={{ position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 22, paddingVertical: 9 }}>
-      <Icon name="cloud-offline-outline" color={C.white} size={16} />
-      <Text style={{ flex: 1, fontFamily: F.medium, fontSize: 13, lineHeight: 18, color: C.white }}>{OFFLINE_TEXT}</Text>
+      style={{ position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingHorizontal: SPACE.gutter, paddingVertical: SPACE.sm }}>
+      <Icon name="cloud-offline-outline" color={C.white} size={ICON.sm} />
+      <Text style={{ flex: 1, fontFamily: F.medium, ...TYPE.meta, color: C.white }}>{OFFLINE_TEXT}</Text>
     </View>
   </Animated.View>
 }
