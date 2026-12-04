@@ -6,7 +6,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { api, db, SITE } from './client'
 import { useAccount } from './Auth'
 import { clean, getJobs, jobType, salary, types, type Job } from './jobs'
-import { getJobState, hydrateJobState, markApplied, markSaved, useJobState } from './jobState'
+import { markApplied, markSaved, useJobState } from './jobState'
 import { useReconnectRetry } from './connectivity'
 import { FilterSheet, type JobFilters } from './FilterSheet'
 import { Button, C, CompanyLogo, Empty, F, Field, G, hitSlopFor, Icon, ICON, LINK_HEIGHT, PressableScale, s, SIZE, SkeletonCard, SPACE, TYPE, useSkeletonGate, Wash } from './ui'
@@ -39,7 +39,6 @@ const SEARCH_DEBOUNCE = 250
 export type CategoryRequest = { id: number; category: string }
 
 export function JobsScreen({ open, searchRef, categoryRequest, active = true }: { open: (job: Job) => void; searchRef?: Ref<TextInput>; categoryRequest?: CategoryRequest | null; active?: boolean }) {
-  const { session } = useAccount()
   const jobState = useJobState()
   const [text, setText] = useState('')
   const [query, setQuery] = useState('')
@@ -97,7 +96,6 @@ export function JobsScreen({ open, searchRef, categoryRequest, active = true }: 
   const submit = () => setQuery(text.trim())
   // Back online: rerun the first page once if the last load failed or nothing has loaded yet
   useReconnectRetry(active, () => !!error || !jobs.length, () => { void load() })
-  useEffect(() => { void hydrateJobState(session?.user.id).catch(() => {}) }, [session?.user.id])
   const renderItem = useCallback<ListRenderItem<Job>>(({ item }) => <JobCard job={item} open={open} status={jobState.applied.has(item.id) ? 'Applied' : undefined} />, [open, jobState.applied])
   // First load (nothing to show yet): skeleton cards instead of spinner + status text. Refreshes keep the list on screen.
   // A pull on an empty result keeps the empty state instead of flashing skeletons.
@@ -115,7 +113,7 @@ export function JobsScreen({ open, searchRef, categoryRequest, active = true }: 
     refreshControl={<RefreshControl refreshing={pulling} tintColor={C.teal} colors={[C.teal]} onRefresh={() => { setPulling(true); void load().finally(() => setPulling(false)) }} />}
     keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
     ListHeaderComponent={<View style={{ gap: SPACE.stack, marginBottom: SPACE.stack }}>
-      <Text style={s.eyebrow}>YOUR NEXT CHAPTER</Text><Text style={s.h1}>Good work.{'\n'}Closer to home.</Text>
+      <Text style={[s.eyebrow, s.onWash]}>YOUR NEXT CHAPTER</Text><Text style={s.h1}>Good work.{'\n'}Closer to home.</Text>
       <Text style={s.body}>Find your next opportunity in Antigua & Barbuda.</Text>
       <View style={[s.row, { alignItems: 'flex-end', gap: SPACE.sm }]}><View style={{ flex: 1 }}><Field ref={searchRef} label="Search jobs" value={text} onChangeText={setText} placeholder="Role, company or keyword" returnKeyType="search" onSubmitEditing={submit} autoCorrect={false} /></View>
         <Pressable accessibilityRole="button" accessibilityLabel="Search" onPress={submit} style={[s.button, { width: SIZE.control, paddingHorizontal: 0 }]}><Icon name="search" color={C.white} size={ICON.md} /></Pressable>
@@ -129,7 +127,7 @@ export function JobsScreen({ open, searchRef, categoryRequest, active = true }: 
         {!!type && <FilterChip label={`Job type: ${types[type] || type}`} onRemove={() => setType('')} />}
       </View>}
       <View style={[s.row, { justifyContent: 'space-between', minHeight: 20 }]}>{firstLoad || skeleton ? <View /> : <Text style={s.label}>{busy ? 'Finding opportunities…' : `${count} ${count === 1 ? 'opportunity' : 'opportunities'}`}</Text>}
-        {filtered && <Pressable accessibilityRole="button" onPress={clearFilters} hitSlop={hitSlopFor(LINK_HEIGHT)}><Text style={s.link}>Clear filters</Text></Pressable>}</View>
+        {filtered && <Pressable accessibilityRole="button" onPress={clearFilters} hitSlop={hitSlopFor(LINK_HEIGHT)}><Text style={[s.link, s.onWash]}>Clear filters</Text></Pressable>}</View>
       {!!error && <><Text accessibilityRole="alert" style={s.error}>{error}</Text><Button secondary title="Try again" onPress={() => load()} /></>}
     </View>}
     ListEmptyComponent={skeleton ? skeletons : !firstLoad && !error ? empty : null}
@@ -152,14 +150,16 @@ const styles = StyleSheet.create({
   badgeText: { fontFamily: F.bold, fontSize: TYPE.eyebrow.fontSize, color: C.white },
 })
 
-type DetailProps = { job: Job; initialSaved: boolean; close: () => void; signIn: () => void; onChanged: () => void }
+type DetailProps = { job: Job; close: () => void; signIn: () => void; onChanged: () => void }
 // The job detail itself: header, scrolling body and a sticky Apply bar. Renders immediately from the job it is given;
 // the saved/applied check runs in the background and reconciles quietly.
-function JobDetailBody({ job, initialSaved, close, signIn, onChanged, closeIcon, bottomInset }: DetailProps & { closeIcon: 'close' | 'chevron-back'; bottomInset: number }) {
+// Saved and applied come straight from the shared store, so the detail, the feed and Home cards and the Saved tab
+// all read the same truth; the optimistic flip, the server's answer and any revert are all store writes.
+function JobDetailBody({ job, close, signIn, onChanged, closeIcon, bottomInset }: DetailProps & { closeIcon: 'close' | 'chevron-back'; bottomInset: number }) {
   const { session, account } = useAccount()
-  const [saved, setSaved] = useState(initialSaved)
+  const jobState = useJobState()
+  const saved = jobState.saved.has(job.id), applied = jobState.applied.has(job.id)
   const [letter, setLetter] = useState('')
-  const [applied, setApplied] = useState(() => getJobState().applied.has(job.id))
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const saveTouched = useRef(false) // user toggled save before the status fetch returned: don't overwrite their choice
@@ -168,27 +168,28 @@ function JobDetailBody({ job, initialSaved, close, signIn, onChanged, closeIcon,
   useEffect(() => () => { mounted.current = false }, [])
   useEffect(() => {
     let active = true
-    if (session) void (async () => {
-      const { data: profile } = await db.from('seeker_profiles').select('id').eq('user_id', session.user.id).maybeSingle()
+    const user = session?.user.id
+    if (user) void (async () => {
+      const { data: profile } = await db.from('seeker_profiles').select('id').eq('user_id', user).maybeSingle()
       if (!profile) return
       const [save, application] = await Promise.all([
         db.from('saved_jobs').select('id').eq('job_id', job.id).eq('seeker_id', profile.id).maybeSingle(),
         db.from('applications').select('id').eq('job_id', job.id).eq('seeker_id', profile.id).maybeSingle(),
       ])
       if (!active) return
-      if (!save.error && !saveTouched.current) { setSaved(!!save.data); markSaved(job.id, !!save.data) }
-      if (!application.error && application.data) { setApplied(true); markApplied(job.id) }
+      if (!save.error && !saveTouched.current) markSaved(job.id, !!save.data, user)
+      if (!application.error && application.data) markApplied(job.id, user)
     })().catch(() => {})
     return () => { active = false }
   }, [job.id, session?.user.id])
   async function apply() {
     if (!session) { close(); signIn(); return }
+    const user = session.user.id
     setBusy('apply'); setError('')
     try {
       await api<{ saved?: boolean }>('jobs/apply', { job_id: job.id, cover_letter_text: letter.trim() })
-      markApplied(job.id)
+      markApplied(job.id, user)
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {})
-      if (mounted.current) setApplied(true)
       Alert.alert('Application sent', 'You can track its progress in Applications.')
       onChanged()
     } catch (e) { if (mounted.current) setError((e as Error).message) }
@@ -198,16 +199,15 @@ function JobDetailBody({ job, initialSaved, close, signIn, onChanged, closeIcon,
   async function toggleSave() {
     if (!session) { close(); signIn(); return }
     if (saving.current) return
-    const id = job.id, previous = saved
+    const id = job.id, previous = saved, user = session.user.id
     saving.current = true; saveTouched.current = true
-    setSaved(!previous); markSaved(id, !previous); setError('')
+    markSaved(id, !previous, user); setError('')
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
     try {
       const result = await api<{ saved?: boolean }>('jobs/save', { job_id: id })
-      markSaved(id, !!result.saved)
-      if (mounted.current) setSaved(!!result.saved)
+      markSaved(id, !!result.saved, user)
       onChanged()
-    } catch (e) { markSaved(id, previous); if (mounted.current) { setSaved(previous); setError((e as Error).message) } }
+    } catch (e) { markSaved(id, previous, user); if (mounted.current) setError((e as Error).message) }
     finally { saving.current = false }
   }
   const canApply = account?.role !== 'employer'
@@ -222,7 +222,7 @@ function JobDetailBody({ job, initialSaved, close, signIn, onChanged, closeIcon,
       <Pressable accessibilityRole="button" accessibilityLabel="Share job" hitSlop={hitSlopFor(SPACE.sm * 2 + ICON.lg)} style={{ padding: SPACE.sm }} onPress={() => Share.share({ message: `${job.title} at ${company || 'JobLinks'}, ${SITE}/jobs/${job.id}`, url: `${SITE}/jobs/${job.id}` }).catch(() => setError('Could not open sharing.'))}><Icon name="share-outline" /></Pressable>
     </View>
     <ScrollView style={{ flex: 1 }} contentContainerStyle={[s.content, canApply && { paddingBottom: SPACE.huge + APPLY_BAR_SPACE }]} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-      {!!company && <Text style={s.eyebrow}>{company}</Text>}{!!title && <Text style={s.h1}>{title}</Text>}
+      {!!company && <Text style={[s.eyebrow, s.onWash]}>{company}</Text>}{!!title && <Text style={s.h1}>{title}</Text>}
       {!!meta && <Text style={s.body}>{meta}</Text>}{!!pay && <Text style={s.label}>{pay}</Text>}
       <View style={{ height: 1, backgroundColor: C.line }} />
       {!!description && <><Text style={[s.h2, s.section]}>About the role</Text><Text selectable style={[s.body, { color: C.ink }]}>{description}</Text></>}
@@ -257,7 +257,7 @@ export function JobDetail({ job, close, signIn, onChanged }: { job: Job | null; 
   return <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
     <View style={{ flex: 1, backgroundColor: C.bg }}><Wash />
       <SafeAreaView style={s.screen} edges={['top']}>
-        <JobDetailBody key={job.id} job={job} initialSaved={getJobState().saved.has(job.id)} close={close} signIn={signIn} onChanged={onChanged} closeIcon="close" bottomInset={insets.bottom} />
+        <JobDetailBody key={job.id} job={job} close={close} signIn={signIn} onChanged={onChanged} closeIcon="close" bottomInset={insets.bottom} />
       </SafeAreaView></View>
   </Modal>
 }

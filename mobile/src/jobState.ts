@@ -14,18 +14,24 @@ const subscribe = (l: () => void) => { listeners.add(l); return () => { listener
 export const getJobState = () => state
 export const useJobState = () => useSyncExternalStore(subscribe, getJobState)
 
-export function markSaved(id: string, on: boolean) {
-  if (state.saved.has(id) === on) return
+// `forUser` (optional): the signed-in user the change was made for. If the store has since moved to another user
+// (signed out, or signed in as someone else while a request was in flight) the write is dropped so it cannot leak.
+const stale = (forUser?: string) => forUser !== undefined && forUser !== owner
+export function markSaved(id: string, on: boolean, forUser?: string) {
+  if (stale(forUser) || state.saved.has(id) === on) return
   const saved = new Set(state.saved)
   if (on) saved.add(id); else saved.delete(id)
   emit({ ...state, saved })
 }
-export function markApplied(id: string) {
-  if (state.applied.has(id)) return
+export function markApplied(id: string, forUser?: string) {
+  if (stale(forUser) || state.applied.has(id)) return
   emit({ ...state, applied: new Set(state.applied).add(id) })
 }
+// Order-independent fingerprint of one id set, so a screen can tell whether it changed since it last loaded
+export const jobStateKey = (ids: ReadonlySet<string>) => [...ids].sort().join(',')
 
-// Load the ids once per signed-in user; clears on sign-out. Failures are quiet: the detail screen still checks per job.
+// Load the ids once per signed-in user; clears on sign-out. Called from Auth whenever the session's user changes, so every
+// screen (Home included) sees the right user's ids even before Find jobs is opened. Failures are quiet: the detail screen still checks per job.
 let generation = 0
 export async function hydrateJobState(userId: string | undefined) {
   const version = ++generation

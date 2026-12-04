@@ -5,6 +5,7 @@ import { api, db, SITE } from './client'
 import { useAccount } from './Auth'
 import { fields, type Job } from './jobs'
 import { JobCard } from './JobScreens'
+import { getJobState, jobStateKey, useJobState } from './jobState'
 import { useReconnectRetry } from './connectivity'
 import { Button, C, Empty, Field, s, SkeletonCard, SPACE, useSkeletonGate } from './ui'
 
@@ -23,14 +24,20 @@ export function LibraryScreen({ mode, active = true, open, signIn, revision, bro
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
   const owner = useRef('')
+  // The shared store's ids for this list (saved or applied) and their fingerprint when the list last loaded
+  const jobState = useJobState()
+  const storeKey = jobStateKey(mode === 'saved' ? jobState.saved : jobState.applied)
+  const loadedKey = useRef<string | null>(null)
   useEffect(() => {
     let active = true
     // Only clear the list when the account changes; refreshes keep the current items visible
     const key = `${mode}|${session?.user.id ?? ''}|${account?.role ?? ''}`
-    if (owner.current !== key) { owner.current = key; setItems([]); setLoaded(false) }
+    if (owner.current !== key) { owner.current = key; setItems([]); setLoaded(false); loadedKey.current = null }
     setError('')
     if (!session || account?.role !== 'seeker') { setBusy(false); setPulling(false); return }
     setBusy(true)
+    const current = getJobState()
+    loadedKey.current = jobStateKey(mode === 'saved' ? current.saved : current.applied)
     void (async () => {
       try {
         const profile = await db.from('seeker_profiles').select('id').eq('user_id', session.user.id).maybeSingle()
@@ -46,6 +53,11 @@ export function LibraryScreen({ mode, active = true, open, signIn, revision, bro
     })()
     return () => { active = false }
   }, [mode, session?.user.id, account?.role, revision, reload])
+  // Saved or applied changed anywhere (detail, a card, the store loading for this user) since this list last loaded:
+  // refresh quietly as soon as the tab is in view, so it never shows a stale list until an app restart
+  useEffect(() => {
+    if (active && loaded && !busy && loadedKey.current !== null && loadedKey.current !== storeKey) setReload(x => x + 1)
+  }, [active, loaded, busy, storeKey])
   // Back online: refetch once if the last load failed or nothing has loaded yet (signed-in seekers only)
   useReconnectRetry(active, () => !!session && account?.role === 'seeker' && (!!error || !items.length), () => setReload(x => x + 1))
   // Skeleton rows only on the first load for this account, gated so fast loads skip it and shown ones do not flicker
@@ -54,13 +66,13 @@ export function LibraryScreen({ mode, active = true, open, signIn, revision, bro
   if (!session) return <Empty full title={title} body="Sign in with your JobLinks account to keep your hiring journey in one place."><Button title="Sign in" onPress={signIn} /></Empty>
   if (account?.role === 'employer') return <Empty full title="Your employer workspace" body="Review your vacancies and manage hiring from the Account tab." />
   return <ScrollView contentContainerStyle={s.content}
-    refreshControl={<RefreshControl refreshing={pulling} tintColor={C.teal} colors={[C.teal]} onRefresh={() => { setPulling(true); setReload(x => x + 1) }} />}><Text style={s.eyebrow}>{mode === 'saved' ? 'SAVED JOBS' : 'APPLICATIONS'}</Text><Text style={s.h1}>{title}</Text>
+    refreshControl={<RefreshControl refreshing={pulling} tintColor={C.teal} colors={[C.teal]} onRefresh={() => { setPulling(true); setReload(x => x + 1) }} />}><Text style={[s.eyebrow, s.onWash]}>{mode === 'saved' ? 'SAVED JOBS' : 'APPLICATIONS'}</Text><Text style={s.h1}>{title}</Text>
     <Text style={s.body}>{mode === 'saved' ? 'The opportunities you want to come back to.' : 'Track the latest status shared by each employer.'}</Text>
     {skeleton && <View style={{ gap: SPACE.stack }}>{[0, 1, 2, 3].map(i => <SkeletonCard key={i} variant={mode === 'saved' ? 'saved' : 'application'} />)}</View>}{!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
     {!skeleton && loaded && !error && !items.length && (mode === 'saved'
       ? <Empty icon="bookmark-outline" title="No saved jobs yet" body="Use Save for later on any job and it will appear here.">{browseJobs && <Button title="Browse jobs" onPress={browseJobs} />}</Empty>
       : <Empty icon="paper-plane-outline" title="You have not applied yet" body="Jobs you apply to will show here with their status.">{browseJobs && <Button title="Find jobs" onPress={browseJobs} />}</Empty>)}
-    {!skeleton && items.map(item => <JobCard key={item.id} job={item.job} open={open} status={item.status ? ({ applied: 'Applied', interview: 'Interview', rejected: 'Not selected', hold: 'On hold' }[item.status] || item.status) : undefined} />)}
+    {!skeleton && items.map(item => <JobCard key={item.id} job={item.job} open={open} status={item.status ? ({ applied: 'Applied', interview: 'Interview', rejected: 'Not selected', hold: 'On hold' }[item.status] || item.status) : jobState.applied.has(item.job.id) ? 'Applied' : undefined} />)}
     <Button secondary title="Refresh" busy={busy} onPress={() => setReload(x => x + 1)} />
     {items.length >= 100 && <Button secondary title="See full history on the website" onPress={() => website(mode === 'saved' ? '/saved' : '/applications')} />}
   </ScrollView>
@@ -124,7 +136,7 @@ export function AccountScreen() {
     finally { setBusy(false) }
   }
   return <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-    <Text style={s.eyebrow}>YOUR JOBLINKS</Text><Text style={s.h1}>{session ? account?.role === 'employer' ? 'Your hiring hub.' : 'Make it yours.' : 'Welcome back.'}</Text>
+    <Text style={[s.eyebrow, s.onWash]}>YOUR JOBLINKS</Text><Text style={s.h1}>{session ? account?.role === 'employer' ? 'Your hiring hub.' : 'Make it yours.' : 'Welcome back.'}</Text>
     {loading && <ActivityIndicator color={C.teal} />}
     {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
     {!!accountError && <><Text accessibilityRole="alert" style={s.error}>{accountError}</Text><Button secondary title="Check account again" onPress={() => refresh().catch(e => setError(e.message))} /></>}

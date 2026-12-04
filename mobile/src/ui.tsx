@@ -192,4 +192,7 @@ export const s = StyleSheet.create({
   pillText: { fontFamily: F.medium, color: C.teal, ...TYPE.caption }, empty: { alignItems: 'center', padding: 28, gap: SPACE.lg },
   error: { fontFamily: F.medium, color: C.red, backgroundColor: G.panel, borderWidth: 1, borderColor: G.ring, paddingHorizontal: SPACE.lg, paddingVertical: SPACE.md, borderRadius: RADIUS.control, ...TYPE.callout, overflow: 'hidden' },
   link: { fontFamily: F.medium, color: C.teal },
+  // Small teal text (eyebrows, inline links) placed straight on the wash or ivory: brand teal only reaches about 4.09:1
+  // over the wash pools, so it takes the dark teal (about 6.4:1). On white and glass it stays brand teal.
+  onWash: { color: C.dark },
 })

@@ -31,9 +31,15 @@ function Hero({ date }: { date: string }) {
         <LinearGradient id="heroScrim" x1="0" y1="0" x2="0" y2="1">
           <Stop offset={0.45} stopColor={C.bgDark} stopOpacity={0} />
           <Stop offset={1} stopColor={C.bgDark} stopOpacity={0.55} />
+        </LinearGradient>
+        {/* Soft top scrim so the amber date reads on any part of the photo: strongest at the very top, gone by 40% */}
+        <LinearGradient id="heroTopScrim" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset={0} stopColor={C.bgDark} stopOpacity={0.5} />
+          <Stop offset={0.4} stopColor={C.bgDark} stopOpacity={0} />
         </LinearGradient></Defs>
         <Rect x="0" y="0" width="100%" height="100%" fill="url(#heroFade)" />
         <Rect x="0" y="0" width="100%" height="100%" fill="url(#heroScrim)" />
+        <Rect x="0" y="0" width="100%" height="100%" fill="url(#heroTopScrim)" />
       </Svg>
     </View>
     <View style={{ flex: 1, justifyContent: 'flex-end', padding: SPACE.card, gap: SPACE.sm, maxWidth: '78%' }}>
@@ -77,7 +83,7 @@ function SectionHeader({ title, action, onAction }: { title: string; action?: st
   return <View style={[s.row, s.section, { justifyContent: 'space-between' }]}>
     <Text accessibilityRole="header" style={s.h2}>{title}</Text>
     {action && onAction && <Pressable accessibilityRole="link" onPress={onAction} hitSlop={hitSlopFor(LINK_HEIGHT)} style={[s.row, { gap: SPACE.xs }]}>
-      <Text style={[s.link, { fontSize: TYPE.label.fontSize }]}>{action}</Text><Icon name="arrow-forward" size={ICON.sm} />
+      <Text style={[s.link, s.onWash, { fontSize: TYPE.label.fontSize }]}>{action}</Text><Icon name="arrow-forward" size={ICON.sm} />
     </Pressable>}
   </View>
 }

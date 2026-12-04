@@ -3,15 +3,15 @@ import type { TextInput } from 'react-native'
 import { createNavigationContainerRef, DefaultTheme, NavigationContainer, NavigationIndependentTree, StackActions, type Theme } from '@react-navigation/native'
 import { createNativeStackNavigator, type NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { JobDetailScreen, JobsScreen, type CategoryRequest } from './JobScreens'
-import { getJobState, takeJobsIntent } from './jobState'
+import { takeJobsIntent } from './jobState'
 import type { Job } from './jobs'
 import { C } from './ui'
 
-export type JobsStackParams = { JobsList: undefined; JobDetail: { job: Job; saved: boolean } }
+export type JobsStackParams = { JobsList: undefined; JobDetail: { job: Job } }
 const Stack = createNativeStackNavigator<JobsStackParams>()
 // Transparent container so the shell's wash shows through the list exactly as before
 const theme: Theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: 'transparent', primary: C.teal } }
-const detailParams = (job: Job) => ({ job, saved: getJobState().saved.has(job.id) })
+const detailParams = (job: Job) => ({ job })
 
 function JobsList({ navigation, searchRef, categoryRequest, active }: { navigation: NativeStackNavigationProp<JobsStackParams, 'JobsList'>; searchRef: RefObject<TextInput | null>; categoryRequest: CategoryRequest | null; active: boolean }) {
   const open = useCallback((job: Job) => navigation.push('JobDetail', detailParams(job)), [navigation])
@@ -55,7 +55,7 @@ export function JobsStack({ active, signIn, onChanged }: { active: boolean; sign
         {({ navigation }) => <JobsList navigation={navigation} searchRef={searchRef} categoryRequest={categoryRequest} active={active} />}
       </Stack.Screen>
       <Stack.Screen name="JobDetail" options={{ contentStyle: { backgroundColor: C.bg } }}>
-        {({ navigation, route }) => <JobDetailScreen job={route.params.job} initialSaved={route.params.saved}
+        {({ navigation, route }) => <JobDetailScreen job={route.params.job}
           close={() => navigation.goBack()} signIn={signIn} onChanged={onChanged} />}
       </Stack.Screen>
     </Stack.Navigator>
