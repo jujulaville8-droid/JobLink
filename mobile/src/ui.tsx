@@ -1,7 +1,19 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import type { ComponentProps, ReactNode } from 'react'
-export const C = { bg: '#FAF8F5', teal: '#095355', bright: '#0D7377', ink: '#172D2E', muted: '#637777', line: '#E0E8E5', amber: '#E8973E', white: '#FFFFFF', wash: '#EAF4F1', red: '#A32A2A' }
+// Site design tokens (src/app/globals.css on main)
+export const C = {
+  teal: '#0D7377', light: '#14919B', dark: '#095355', wash: '#E6F4F5',
+  amber: '#E8973E', warmHover: '#D4821F', coral: '#E76F51', coralLight: '#F4A261',
+  bg: '#FAF8F5', bgAlt: '#F5F0EA', bgDark: '#0A2E2F',
+  ink: '#1A1A1A', muted: '#62626C', faint: '#666670', line: '#E8E3DB', white: '#FFFFFF', red: '#A32A2A',
+}
+// Family names exported by @expo-google-fonts/fraunces and @expo-google-fonts/inter
+export const F = {
+  headingMedium: 'Fraunces_500Medium', heading: 'Fraunces_600SemiBold', headingBold: 'Fraunces_700Bold',
+  body: 'Inter_400Regular', medium: 'Inter_500Medium', semibold: 'Inter_600SemiBold', bold: 'Inter_700Bold',
+}
+export const shadow = { shadowColor: C.teal, shadowOpacity: .08, shadowOffset: { width: 0, height: 4 }, shadowRadius: 12, elevation: 2 }
 export function Icon({ name, color = C.teal, size = 22 }: { name: ComponentProps<typeof Ionicons>['name']; color?: string; size?: number }) {
   return <Ionicons name={name} color={color} size={size} />
 }
@@ -19,15 +31,16 @@ export function Empty({ title, body, children }: { title: string; body: string; 
 }
 export const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg }, content: { padding: 22, gap: 20, paddingBottom: 40 },
-  h1: { fontSize: 34, lineHeight: 40, fontWeight: '800', letterSpacing: -1.1, color: C.ink },
-  h2: { fontSize: 21, lineHeight: 28, fontWeight: '700', color: C.ink },
-  body: { fontSize: 16, lineHeight: 25, color: C.muted }, eyebrow: { fontSize: 11, fontWeight: '800', letterSpacing: 1.8, color: C.bright },
-  card: { backgroundColor: C.white, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: C.line, gap: 13 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 }, label: { fontSize: 14, fontWeight: '600', color: C.ink },
-  input: { backgroundColor: C.white, borderWidth: 1, borderColor: C.line, borderRadius: 14, padding: 15, fontSize: 16, color: C.ink },
-  button: { backgroundColor: C.teal, borderRadius: 14, minHeight: 52, alignItems: 'center', justifyContent: 'center', padding: 14 },
-  secondary: { backgroundColor: C.wash }, buttonText: { color: C.white, fontWeight: '700', fontSize: 16 },
+  h1: { fontFamily: F.headingBold, fontSize: 34, lineHeight: 41, letterSpacing: -.5, color: C.ink },
+  h2: { fontFamily: F.heading, fontSize: 21, lineHeight: 28, letterSpacing: -.2, color: C.ink },
+  body: { fontFamily: F.body, fontSize: 16, lineHeight: 25, color: C.muted }, eyebrow: { fontFamily: F.semibold, fontSize: 11, letterSpacing: 1.8, color: C.teal },
+  card: { backgroundColor: C.white, borderRadius: 16, padding: 20, borderWidth: 1, borderColor: C.line, gap: 13, ...shadow },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 }, label: { fontFamily: F.semibold, fontSize: 14, color: C.ink },
+  input: { fontFamily: F.body, backgroundColor: C.white, borderWidth: 1, borderColor: C.line, borderRadius: 10, padding: 15, fontSize: 16, color: C.ink },
+  button: { backgroundColor: C.teal, borderRadius: 12, minHeight: 52, alignItems: 'center', justifyContent: 'center', padding: 14 },
+  secondary: { backgroundColor: C.wash }, buttonText: { fontFamily: F.semibold, color: C.white, fontSize: 16 },
   pill: { paddingVertical: 7, paddingHorizontal: 12, borderRadius: 30, backgroundColor: C.wash },
-  pillText: { color: C.teal, fontSize: 12, fontWeight: '600' }, empty: { alignItems: 'center', padding: 28, gap: 16 },
-  error: { color: C.red, backgroundColor: '#FFF0ED', padding: 14, borderRadius: 12, fontSize: 15 },
+  pillText: { fontFamily: F.medium, color: C.teal, fontSize: 12 }, empty: { alignItems: 'center', padding: 28, gap: 16 },
+  error: { fontFamily: F.medium, color: C.red, backgroundColor: '#FFF0ED', padding: 14, borderRadius: 10, fontSize: 15 },
+  link: { fontFamily: F.medium, color: C.teal },
 })

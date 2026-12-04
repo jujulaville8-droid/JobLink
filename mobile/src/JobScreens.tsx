@@ -54,7 +54,7 @@ export function JobsScreen({ open }: { open: (job: Job) => void }) {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
         {[['', 'All jobs'], ...Object.entries(types)].map(([value, label]) => <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: value === type }} onPress={() => setType(value)} style={[s.pill, { paddingVertical: 11 }, value === type && { backgroundColor: C.teal }]}><Text style={[s.pillText, value === type && { color: C.white }]}>{label}</Text></Pressable>)}
       </ScrollView><View style={[s.row, { justifyContent: 'space-between' }]}><Text style={s.label}>{busy ? 'Finding opportunities…' : `${count} ${count === 1 ? 'opportunity' : 'opportunities'}`}</Text>
-        {(query || type) && <Pressable accessibilityRole="button" onPress={() => { setText(''); setQuery(''); setType('') }}><Text style={{ color: C.bright }}>Clear filters</Text></Pressable>}</View>
+        {(query || type) && <Pressable accessibilityRole="button" onPress={() => { setText(''); setQuery(''); setType('') }}><Text style={s.link}>Clear filters</Text></Pressable>}</View>
       {!!error && <><Text accessibilityRole="alert" style={s.error}>{error}</Text><Button secondary title="Try again" onPress={() => load()} /></>}
     </View>}
     ListEmptyComponent={!busy && !error ? <Empty title="No matches yet" body="Try another keyword or job type. New opportunities will appear here as employers post them." /> : null}
