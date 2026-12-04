@@ -67,8 +67,15 @@ export async function getLatestJobs(limit = 5) {
   if (error) throw new Error('Could not load jobs. Check your connection and try again.')
   return data as unknown as Job[]
 }
+// Trimmed display value; '' means the row or segment is left out entirely
+export const clean = (value?: string | null) => value?.trim() ?? ''
+export function jobType(job: Job) {
+  const type = clean(job.job_type)
+  return clean(types[type]) || type
+}
+// '' when the salary is hidden by the employer or both bounds are empty: callers skip the salary row
 export function salary(job: Job) {
-  if (!job.salary_visible || (!job.salary_min && !job.salary_max)) return 'Salary discussed with employer'
+  if (!job.salary_visible || (!job.salary_min && !job.salary_max)) return ''
   const money = (n: number) => `EC$${n.toLocaleString()}`
   return job.salary_min && job.salary_max ? `${money(job.salary_min)}–${money(job.salary_max)} / month`
     : job.salary_min ? `From ${money(job.salary_min)} / month` : `Up to ${money(job.salary_max!)} / month`

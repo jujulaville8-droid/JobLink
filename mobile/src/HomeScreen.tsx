@@ -1,19 +1,20 @@
-import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react'
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react'
+import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { Image } from 'expo-image'
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import type { Ionicons } from '@expo/vector-icons'
 import { website } from './AccountScreens'
 import { JobCard } from './JobScreens'
 import Animated from 'react-native-reanimated'
-import { getJobCategories, getJobCounts, getLatestJobs, type CategoryCount, type Job } from './jobs'
+import { clean, getJobCategories, getJobCounts, getLatestJobs, jobType, type CategoryCount, type Job } from './jobs'
 import { requestJobsIntent, useJobState } from './jobState'
 import { useIsOffline, useReconnectRetry } from './connectivity'
-import { bone, Button, C, F, G, glassShadow, hitSlopFor, Icon, ICON, LINK_HEIGHT, PressableScale, RADIUS, s, SIZE, SkeletonCard, SPACE, TYPE, usePulse } from './ui'
+import { bone, Button, C, CompanyLogo, F, G, glassShadow, hitSlopFor, Icon, ICON, LINK_HEIGHT, PressableScale, RADIUS, s, SIZE, SkeletonCard, SPACE, TYPE, usePulse } from './ui'
 
 export type HomeTarget = 'jobs' | 'saved' | 'applications' | 'account'
 type IconName = ComponentProps<typeof Ionicons>['name']
 const STALE_MS = 60_000 // coming back to Home refreshes quietly if the data is older than this
+const LATEST_COUNT = 5, LISTING_POOL = 30 // Latest jobs shows the newest 5; Popular jobs ranks from the wider pool of the same fetch
 
 const today = () => new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
 
@@ -144,6 +145,53 @@ function CategoryGrid({ items, onPick }: { items: CategoryCount[] | null; onPick
   </View>)}</View>
 }
 
+// Popular jobs (v1, public data only): featured first, then companies with a logo, then newest; up to 8.
+// Fewer than 3 candidates hides the section.
+const POPULAR_MAX = 8, POPULAR_MIN = 3
+function rankPopular(jobs: Job[]): Job[] {
+  const ranked = [...jobs].sort((a, b) =>
+    Number(b.is_featured) - Number(a.is_featured)
+    || Number(!!clean(b.company?.logo_url)) - Number(!!clean(a.company?.logo_url))
+    || (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0)).slice(0, POPULAR_MAX)
+  return ranked.length < POPULAR_MIN ? [] : ranked
+}
+
+const POPULAR_GAP = SPACE.md, POPULAR_PEEK = 24, POPULAR_LOGO = 56
+// About 248 wide; on wider phones it grows a little (to 272) so the next card peeks by roughly 24pt rather than a third of a card
+const popularWidth = (screen: number) => Math.round(Math.max(248, Math.min(screen - SPACE.gutter - POPULAR_GAP - POPULAR_PEEK, 272)))
+
+function PopularCard({ job, width, filled, open }: { job: Job; width: number; filled: boolean; open: (job: Job) => void }) {
+  const company = clean(job.company?.company_name) || 'Employer', location = clean(job.location), title = clean(job.title), type = jobType(job)
+  const ink = filled ? C.white : C.ink, soft = filled ? 'rgba(255,255,255,0.82)' : C.muted
+  return <PressableScale containerStyle={{ width }} accessibilityRole="button" accessibilityLabel={`View ${job.title} at ${company}`} onPress={() => open(job)}
+    style={({ pressed }) => [filled ? styles.popularFilled : styles.glass, styles.popular, pressed && { backgroundColor: filled ? C.dark : C.wash }]}>
+    {filled
+      ? <View style={{ width: POPULAR_LOGO, height: POPULAR_LOGO, borderRadius: RADIUS.control, backgroundColor: C.white, overflow: 'hidden' }}><CompanyLogo name={company} uri={job.company?.logo_url} size={POPULAR_LOGO} /></View>
+      : <CompanyLogo name={company} uri={job.company?.logo_url} size={POPULAR_LOGO} />}
+    <View style={{ gap: SPACE.xs }}>
+      <Text style={{ fontFamily: F.semibold, ...TYPE.label, color: soft }} numberOfLines={1}>{company}</Text>
+      {!!title && <Text style={{ fontFamily: F.heading, fontSize: 17, lineHeight: 22, letterSpacing: -.2, color: ink }} numberOfLines={2}>{title}</Text>}
+    </View>
+    {(!!type || !!location) && <View style={[s.row, { marginTop: 'auto', gap: SPACE.sm }]}>
+      {!!type && <View style={[s.pill, filled && { backgroundColor: 'rgba(255,255,255,0.18)' }]}><Text style={[s.pillText, filled && { color: C.white }]}>{type}</Text></View>}
+      {!!location && <View style={[s.row, { gap: 2, flexShrink: 1 }]}>
+        <Icon name="location-outline" size={ICON.sm} color={filled ? C.white : C.teal} />
+        <Text style={[s.meta, { color: soft, flexShrink: 1 }]} numberOfLines={1}>{location}</Text>
+      </View>}
+    </View>}
+  </PressableScale>
+}
+
+// Bleeds to the screen edges so cards scroll under the gutter; one card settles per swipe with the next one peeking
+function PopularRow({ jobs, open }: { jobs: Job[]; open: (job: Job) => void }) {
+  const { width: screen } = useWindowDimensions()
+  const width = popularWidth(screen)
+  return <FlatList horizontal data={jobs} keyExtractor={job => job.id} showsHorizontalScrollIndicator={false}
+    snapToInterval={width + POPULAR_GAP} snapToAlignment="start" decelerationRate="fast" disableIntervalMomentum
+    style={styles.popularRow} contentContainerStyle={styles.popularContent}
+    renderItem={({ item, index }) => <PopularCard job={item} width={width} filled={index === 0} open={open} />} />
+}
+
 export function HomeScreen({ active, go }: { active: boolean; go: (tab: HomeTarget) => void }) {
   const jobState = useJobState()
   const [date, setDate] = useState(today)
@@ -160,7 +208,8 @@ export function HomeScreen({ active, go }: { active: boolean; go: (tab: HomeTarg
     const version = ++generation.current
     setError('')
     loadedAt.current = Date.now()
-    const [countResult, latestResult, categoryResult] = await Promise.allSettled([getJobCounts(), getLatestJobs(5), getJobCategories()])
+    // One listings request feeds both Latest jobs (its first LATEST_COUNT rows) and the Popular jobs ranking pool
+    const [countResult, latestResult, categoryResult] = await Promise.allSettled([getJobCounts(), getLatestJobs(LISTING_POOL), getJobCategories()])
     if (version !== generation.current) return
     failed.current = [countResult, latestResult, categoryResult].some(r => r.status === 'rejected')
     // Counts failing just leaves the quiet dash; the latest list shows a retry
@@ -181,6 +230,7 @@ export function HomeScreen({ active, go }: { active: boolean; go: (tab: HomeTarg
   // Back online: reload once if any section failed, nothing has loaded yet, or the data has gone stale
   useReconnectRetry(active, () => failed.current || latest === null || Date.now() - loadedAt.current > STALE_MS, () => { void load() })
 
+  const popular = useMemo(() => latest ? rankPopular(latest) : [], [latest])
   const findJobs = useCallback(() => go('jobs'), [go])
   const search = useCallback(() => { requestJobsIntent({ kind: 'search' }); go('jobs') }, [go])
   const open = useCallback((job: Job) => { requestJobsIntent({ kind: 'open', job }); go('jobs') }, [go])
@@ -211,13 +261,19 @@ export function HomeScreen({ active, go }: { active: boolean; go: (tab: HomeTarg
       <CategoryGrid items={categories} onPick={pickCategory} />
     </>}
 
+    {/* Nothing while loading or on error; hidden quietly when fewer than 3 listings qualify */}
+    {popular.length > 0 && <>
+      <SectionHeader title="Popular jobs" action="Show all" onAction={allJobs} />
+      <PopularRow jobs={popular} open={open} />
+    </>}
+
     {/* Offline with nothing loaded: the section steps aside quietly (like Categories) and returns on reconnect */}
     {!(isOffline && !!error && latest === null) && <SectionHeader title="Latest jobs" action="See all jobs" onAction={allJobs} />}
     {/* Rendered straight into this ScrollView (no nested list) so the page scrolls as one */}
     {latest === null && !error && <View style={{ gap: SPACE.stack }}>{[0, 1, 2].map(i => <SkeletonCard key={i} />)}</View>}
     {!!error && latest === null && !isOffline && <><Text accessibilityRole="alert" style={s.error}>{error}</Text><Button secondary title="Try again" onPress={() => { void load() }} /></>}
     {latest !== null && !latest.length && <Text style={s.body}>New opportunities will appear here as employers post them.</Text>}
-    {latest?.map(job => <JobCard key={job.id} job={job} open={open} status={jobState.applied.has(job.id) ? 'Applied' : undefined} />)}
+    {latest?.slice(0, LATEST_COUNT).map(job => <JobCard key={job.id} job={job} open={open} status={jobState.applied.has(job.id) ? 'Applied' : undefined} />)}
 
     <SectionHeader title="Explore JobLink" />
     <ExploreGrid items={explore} />
@@ -229,4 +285,10 @@ const styles = StyleSheet.create({
   // Half-width tiles (stats, categories): site card radius, compact tile padding
   tile: { borderRadius: RADIUS.card, padding: SPACE.tile, gap: SPACE.inner },
   categoryTile: { minHeight: 132 },
+  // Taller than the feed cards; the pill row sits at the bottom so every card lines up
+  popular: { minHeight: 228, borderRadius: RADIUS.card, padding: SPACE.card, gap: SPACE.inner },
+  popularFilled: { backgroundColor: C.teal, borderWidth: 1, borderColor: C.teal, ...glassShadow },
+  // Vertical padding keeps the iOS glass shadow from being clipped by the row; the negative margins give that space back to the page
+  popularRow: { marginHorizontal: -SPACE.gutter, marginTop: -SPACE.sm, marginBottom: -SPACE.xxl },
+  popularContent: { paddingHorizontal: SPACE.gutter, paddingTop: SPACE.sm, paddingBottom: SPACE.xxl, gap: POPULAR_GAP },
 })

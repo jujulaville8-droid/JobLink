@@ -111,12 +111,13 @@ function initials(name: string) {
 }
 // Company logo with disk/memory caching; initials tile when missing or broken.
 // failedUri (rather than a boolean) keeps the fallback correct when FlashList recycles the cell for another job.
-export function CompanyLogo({ name, uri }: { name: string; uri?: string | null }) {
+// size defaults to the feed logo (44); larger tiles scale the initials with it
+export function CompanyLogo({ name, uri, size = SIZE.logo }: { name: string; uri?: string | null; size?: number }) {
   const [failedUri, setFailedUri] = useState<string | null>(null)
   if (uri && failedUri !== uri) return <Image source={{ uri }} recyclingKey={uri} cachePolicy="memory-disk" transition={150} contentFit="cover"
-    style={{ height: SIZE.logo, width: SIZE.logo, borderRadius: RADIUS.control }} onError={() => setFailedUri(uri)} accessibilityIgnoresInvertColors />
-  return <View style={{ height: SIZE.logo, width: SIZE.logo, borderRadius: RADIUS.control, backgroundColor: C.wash, borderWidth: StyleSheet.hairlineWidth, borderColor: G.line, alignItems: 'center', justifyContent: 'center' }}>
-    <Text style={{ fontFamily: F.semibold, color: C.teal, fontSize: TYPE.callout.fontSize }}>{initials(name)}</Text>
+    style={{ height: size, width: size, borderRadius: RADIUS.control }} onError={() => setFailedUri(uri)} accessibilityIgnoresInvertColors />
+  return <View style={{ height: size, width: size, borderRadius: RADIUS.control, backgroundColor: C.wash, borderWidth: StyleSheet.hairlineWidth, borderColor: G.line, alignItems: 'center', justifyContent: 'center' }}>
+    <Text style={{ fontFamily: F.semibold, color: C.teal, fontSize: Math.round(TYPE.callout.fontSize * size / SIZE.logo) }}>{initials(name)}</Text>
   </View>
 }
 // Slow opacity pulse for loading placeholders (1.4s loop); static when the OS asks for reduced motion
