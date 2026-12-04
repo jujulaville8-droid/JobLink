@@ -1,14 +1,15 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type Ref } from 'react'
 import Animated, { FadeIn } from 'react-native-reanimated'
-import { Alert, Modal, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View, type TextInput } from 'react-native'
+import { Alert, Keyboard, Modal, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View, type TextInput } from 'react-native'
 import { FlashList, type FlashListRef, type ListRenderItem } from '@shopify/flash-list'
 import * as Haptics from 'expo-haptics'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { api, db, SITE } from './client'
 import { useAccount } from './Auth'
-import { clean, getJobs, jobType, parseDescription, postedLabel, salary, types, type DescriptionParts, type Job } from './jobs'
+import { clean, getJobCategories, getJobs, jobType, parseDescription, postedLabel, salary, types, type CategoryCount, type DescriptionParts, type Job } from './jobs'
 import { markApplied, markSaved, useJobState } from './jobState'
 import { useReconnectRetry } from './connectivity'
+import { clearRecentSearches, loadRecentSearches, recordSearch, removeRecentSearch, useRecentSearches } from './recentSearches'
 import { FilterSheet, type JobFilters } from './FilterSheet'
 import { Button, C, CompanyLogo, Empty, F, Field, G, glassShadow, hitSlopFor, Icon, ICON, LINK_HEIGHT, MOTION, PressableScale, s, SIZE, SkeletonCard, SPACE, TYPE, useSkeletonGate, Wash } from './ui'
 
@@ -46,6 +47,7 @@ export function JobsScreen({ open, searchRef, categoryRequest, active = true }: 
   const [type, setType] = useState('')
   const [category, setCategory] = useState(() => categoryRequest?.category ?? '')
   const [sheetOpen, setSheetOpen] = useState(false)
+  const [focused, setFocused] = useState(false)
   const listRef = useRef<FlashListRef<Job>>(null)
   const handledRequest = useRef(categoryRequest?.id ?? 0)
   const [jobs, setJobs] = useState<Job[]>([])
@@ -95,6 +97,18 @@ export function JobsScreen({ open, searchRef, categoryRequest, active = true }: 
     return () => clearTimeout(timer)
   }, [text])
   const submit = () => setQuery(text.trim())
+  // Recent searches: a settled query of 2+ characters that runs is stored silently (this screen does not subscribe)
+  useEffect(() => { void loadRecentSearches() }, [])
+  useEffect(() => { if (query.length >= 2) recordSearch(query) }, [query])
+  // Search landing: field focused, nothing typed and no filter applied. Typing, a filter or blur brings the feed back.
+  const landing = focused && !text && !type && !category
+  const pickRecent = useCallback((term: string) => {
+    recordSearch(term); setText(term); setQuery(term); Keyboard.dismiss()
+    listRef.current?.scrollToOffset({ offset: 0, animated: false })
+  }, [])
+  const pickCategory = useCallback((next: string) => {
+    recordSearch(next); Keyboard.dismiss(); applyFilters({ type: '', category: next })
+  }, [applyFilters])
   // Back online: rerun the first page once if the last load failed or nothing has loaded yet
   useReconnectRetry(active, () => !!error || !jobs.length, () => { void load() })
   const renderItem = useCallback<ListRenderItem<Job>>(({ item }) => <JobCard job={item} open={open} status={jobState.applied.has(item.id) ? 'Applied' : undefined} />, [open, jobState.applied])
@@ -109,14 +123,15 @@ export function JobsScreen({ open, searchRef, categoryRequest, active = true }: 
   const empty = filtered
     ? <Empty icon="search-outline" title={query ? 'No jobs match your search' : 'No jobs match these filters'} body={`Nothing found for ${blockers}. Try changing or clearing them.`}><Button title="Clear filters" onPress={clearFilters} /></Empty>
     : <Empty icon="briefcase-outline" title="No jobs posted yet" body="New opportunities will appear here as employers post them." />
-  return <><FlashList ref={listRef} data={skeleton ? [] : jobs} keyExtractor={j => j.id} renderItem={renderItem} extraData={jobState.applied}
+  return <><FlashList ref={listRef} data={landing || skeleton ? [] : jobs} keyExtractor={j => j.id} renderItem={renderItem} extraData={jobState.applied}
     contentContainerStyle={{ padding: SPACE.gutter, paddingBottom: SPACE.huge }} ItemSeparatorComponent={Separator}
     refreshControl={<RefreshControl refreshing={pulling} tintColor={C.teal} colors={[C.teal]} onRefresh={() => { setPulling(true); void load().finally(() => setPulling(false)) }} />}
     keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
     ListHeaderComponent={<View style={{ gap: SPACE.stack, marginBottom: SPACE.stack }}>
       <Text style={[s.eyebrow, s.onWash]}>YOUR NEXT CHAPTER</Text><Text style={s.h1}>Good work.{'\n'}Closer to home.</Text>
       <Text style={s.body}>Find your next opportunity in Antigua & Barbuda.</Text>
-      <View style={[s.row, { alignItems: 'flex-end', gap: SPACE.sm }]}><View style={{ flex: 1 }}><Field ref={searchRef} label="Search jobs" value={text} onChangeText={setText} placeholder="Role, company or keyword" returnKeyType="search" onSubmitEditing={submit} autoCorrect={false} /></View>
+      <View style={[s.row, { alignItems: 'flex-end', gap: SPACE.sm }]}><View style={{ flex: 1 }}><Field ref={searchRef} label="Search jobs" value={text} onChangeText={setText} placeholder="Role, company or keyword" returnKeyType="search" onSubmitEditing={submit} autoCorrect={false}
+          clearButtonMode="while-editing" onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} /></View>
         <Pressable accessibilityRole="button" accessibilityLabel="Search" onPress={submit} style={[s.button, { width: SIZE.control, paddingHorizontal: 0 }]}><Icon name="search" color={C.white} size={ICON.md} /></Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={activeFilters ? `Filter, ${activeFilters}` : 'Filter'} onPress={() => setSheetOpen(true)}
           style={({ pressed }) => [s.button, s.chip, styles.filterButton, pressed && { backgroundColor: G.active }]}>
@@ -127,12 +142,12 @@ export function JobsScreen({ open, searchRef, categoryRequest, active = true }: 
         {!!category && <FilterChip label={`Category: ${category}`} onRemove={() => setCategory('')} />}
         {!!type && <FilterChip label={`Job type: ${types[type] || type}`} onRemove={() => setType('')} />}
       </View>}
-      <View style={[s.row, { justifyContent: 'space-between', minHeight: 20 }]}>{firstLoad || skeleton ? <View /> : <Text style={s.label}>{busy ? 'Finding opportunities…' : `${count} ${count === 1 ? 'opportunity' : 'opportunities'}`}</Text>}
+      {!landing && <><View style={[s.row, { justifyContent: 'space-between', minHeight: 20 }]}>{firstLoad || skeleton ? <View /> : <Text style={s.label}>{busy ? 'Finding opportunities…' : `${count} ${count === 1 ? 'opportunity' : 'opportunities'}`}</Text>}
         {filtered && <Pressable accessibilityRole="button" onPress={clearFilters} hitSlop={hitSlopFor(LINK_HEIGHT)}><Text style={[s.link, s.onWash]}>Clear filters</Text></Pressable>}</View>
-      {!!error && <><Text accessibilityRole="alert" style={s.error}>{error}</Text><Button secondary title="Try again" onPress={() => load()} /></>}
+      {!!error && <><Text accessibilityRole="alert" style={s.error}>{error}</Text><Button secondary title="Try again" onPress={() => load()} /></>}</>}
     </View>}
-    ListEmptyComponent={skeleton ? skeletons : !firstLoad && !error ? empty : null}
-    ListFooterComponent={!skeleton && jobs.length < count ? <Button secondary busy={busy} title="Load more jobs" onPress={() => load(page + 1)} /> : null}
+    ListEmptyComponent={landing ? <SearchLanding onRecent={pickRecent} onCategory={pickCategory} /> : skeleton ? skeletons : !firstLoad && !error ? empty : null}
+    ListFooterComponent={!landing && !skeleton && jobs.length < count ? <Button secondary busy={busy} title="Load more jobs" onPress={() => load(page + 1)} /> : null}
     ListFooterComponentStyle={{ paddingTop: SPACE.stack }}
   />
     <FilterSheet visible={sheetOpen} applied={{ type, category }} query={query} appliedCount={busy || error ? null : count} onApply={applyFilters} onClose={closeSheet} />
@@ -145,6 +160,53 @@ function FilterChip({ label, onRemove }: { label: string; onRemove: () => void }
     <Text style={[s.pillText, { color: C.white, flexShrink: 1 }]} numberOfLines={1}>{label}</Text><Icon name="close" color={C.white} size={ICON.sm} />
   </Pressable>
 }
+// Popular categories survive between landings so a reopened landing shows them at once, then refreshes quietly
+let categoryCache: CategoryCount[] | null = null
+// Search landing (focused, empty search): the user's recent searches and the top 6 categories by live job count.
+// A section with nothing to show is left out entirely, so with no recents and no categories the area stays empty.
+const SearchLanding = memo(function SearchLanding({ onRecent, onCategory }: { onRecent: (term: string) => void; onCategory: (category: string) => void }) {
+  const recents = useRecentSearches()
+  const [categories, setCategories] = useState(categoryCache)
+  useEffect(() => {
+    let live = true
+    getJobCategories().then(list => { categoryCache = list; if (live) setCategories(list) }).catch(() => {})
+    return () => { live = false }
+  }, [])
+  const popular = (categories ?? []).slice(0, 6)
+  return <View style={{ gap: SPACE.stack }}>
+    {recents.length > 0 && <>
+      <View style={[s.row, s.section, { justifyContent: 'space-between' }]}>
+        <Text accessibilityRole="header" style={s.h2}>Recent searches</Text>
+        <Pressable accessibilityRole="button" onPress={clearRecentSearches} hitSlop={hitSlopFor(LINK_HEIGHT)}><Text style={[s.link, s.onWash, { fontSize: TYPE.label.fontSize }]}>Clear all</Text></Pressable>
+      </View>
+      <View style={[s.card, styles.recentCard]}>
+        {recents.map((term, i) => <View key={term.toLowerCase()} style={[s.row, styles.recentRow, i > 0 && styles.recentDivider]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Search ${term}`} onPress={() => onRecent(term)}
+            style={({ pressed }) => [s.row, styles.recentHit, pressed && { opacity: .6 }]}>
+            <Icon name="time-outline" size={ICON.md} color={C.muted} />
+            <Text style={[s.body, { color: C.ink, flex: 1 }]} numberOfLines={1}>{term}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${term}`} onPress={() => removeRecentSearch(term)} hitSlop={hitSlopFor(ICON.md)}>
+            <Icon name="close" size={ICON.md} color={C.muted} />
+          </Pressable>
+        </View>)}
+      </View>
+    </>}
+    {popular.length > 0 && <>
+      <View style={[s.row, s.section]}><Text accessibilityRole="header" style={s.h2}>Popular categories</Text></View>
+      <View style={[s.row, { flexWrap: 'wrap', gap: SPACE.sm }]}>
+        {popular.map(item => <Pressable key={item.category} accessibilityRole="button" accessibilityLabel={`${item.category}, ${item.count} ${item.count === 1 ? 'job' : 'jobs'}`}
+          onPress={() => onCategory(item.category)} hitSlop={hitSlopFor(CHIP_HEIGHT, 44)}
+          style={({ pressed }) => [s.pill, s.chip, s.row, { gap: SPACE.sm, paddingVertical: SPACE.sm, maxWidth: '100%' }, pressed && { backgroundColor: G.active }]}>
+          <Text style={[s.pillText, { fontFamily: F.semibold, flexShrink: 1 }]} numberOfLines={1}>{item.category}</Text>
+          <Text style={[s.caption, { color: C.muted }]}>{item.count}</Text>
+        </Pressable>)}
+      </View>
+    </>}
+  </View>
+})
+// Category chip height: 8pt padding either side of the 16pt caption line plus the 1pt chip border
+const CHIP_HEIGHT = SPACE.sm * 2 + TYPE.caption.lineHeight + 2
 // Sectioned description: About (the intro, when there is one) plus one tab per listing heading. The bar scrolls
 // sideways when the labels outgrow the row; switching swaps the content with the standard enter fade, and onSwitch
 // gets this block's offset in the scroll content so the screen can return to the top of it.
@@ -178,6 +240,10 @@ const styles = StyleSheet.create({
   filterButton: { flexDirection: 'row', gap: SPACE.sm },
   badge: { position: 'absolute', top: -6, right: -6, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: C.amber, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: C.white },
   badgeText: { fontFamily: F.bold, fontSize: TYPE.eyebrow.fontSize, color: C.white },
+  recentCard: { paddingVertical: SPACE.xs, gap: 0 },
+  recentRow: { minHeight: 48 },
+  recentHit: { flex: 1, minHeight: 48 },
+  recentDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: G.line },
 })
 
 type DetailProps = { job: Job; close: () => void; signIn: () => void; onChanged: () => void }
