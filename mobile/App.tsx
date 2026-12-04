@@ -10,11 +10,13 @@ import { Auth } from './src/Auth'
 import { configured } from './src/client'
 import { JobDetail } from './src/JobScreens'
 import { JobsStack } from './src/JobsStack'
+import { HomeScreen } from './src/HomeScreen'
 import { AccountScreen, LibraryScreen } from './src/AccountScreens'
 import { C, Empty, F, G, glassShadow, Icon, s, Wash } from './src/ui'
 import type { Job } from './src/jobs'
 
 const tabs = [
+  { id: 'home', label: 'Home', icon: 'home-outline' },
   { id: 'jobs', label: 'Find jobs', icon: 'search-outline' },
   { id: 'saved', label: 'Saved', icon: 'bookmark-outline' },
   { id: 'applications', label: 'Applications', icon: 'paper-plane-outline' },
@@ -22,9 +24,9 @@ const tabs = [
 ] as const
 type TabId = (typeof tabs)[number]['id']
 function Shell() {
-  const [tab, setTabState] = useState<TabId>('jobs')
+  const [tab, setTabState] = useState<TabId>('home')
   // Tabs mount lazily on first visit, then stay mounted (hidden) so scroll, search and filters survive switching
-  const [visited, setVisited] = useState<ReadonlySet<TabId>>(() => new Set<TabId>(['jobs']))
+  const [visited, setVisited] = useState<ReadonlySet<TabId>>(() => new Set<TabId>(['home']))
   const setTab = useCallback((id: TabId) => { setTabState(id); setVisited(v => v.has(id) ? v : new Set(v).add(id)) }, [])
   const signIn = useCallback(() => setTab('account'), [setTab])
   const [job, setJob] = useState<Job | null>(null)
@@ -41,7 +43,8 @@ function Shell() {
     <View style={{ flex: 1 }}>
       {!configured ? <Empty full title="Connect your JobLinks app" body="Add the public Supabase URL and publishable key to the app environment. Never use a service-role key." />
         : tabs.map(({ id }) => visited.has(id) && <View key={id} style={{ flex: 1, display: tab === id ? 'flex' : 'none' }}>
-          {id === 'jobs' ? <JobsStack signIn={signIn} onChanged={onChanged} />
+          {id === 'home' ? <HomeScreen active={tab === 'home'} go={setTab} />
+            : id === 'jobs' ? <JobsStack active={tab === 'jobs'} signIn={signIn} onChanged={onChanged} />
             : id === 'account' ? <AccountScreen />
             : <LibraryScreen mode={id} open={setJob} signIn={signIn} revision={revision} />}
         </View>)}

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { db } from './client'
+import type { Job } from './jobs'
 
 // Lightweight shared store of the signed-in seeker's saved and applied job ids.
 // Lets the jobs list, the detail screen and its route params agree without refetching.
@@ -43,3 +44,10 @@ export async function hydrateJobState(userId: string | undefined) {
     applied: new Set([...state.applied, ...(applied.data as { job_id: string }[]).map(r => r.job_id)]),
   })
 }
+
+// One-shot hand-off from Home to the Find jobs tab: focus its search field, or open a job's detail in its stack.
+// Single slot (latest request wins); JobsStack takes it when the tab becomes active, so it fires once only.
+export type JobsIntent = { kind: 'search' } | { kind: 'open'; job: Job }
+let intent: JobsIntent | null = null
+export function requestJobsIntent(next: JobsIntent) { intent = next }
+export function takeJobsIntent() { const next = intent; intent = null; return next }

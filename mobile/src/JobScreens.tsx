@@ -1,5 +1,5 @@
-import { memo, useCallback, useEffect, useRef, useState } from 'react'
-import { Alert, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native'
+import { memo, useCallback, useEffect, useRef, useState, type Ref } from 'react'
+import { Alert, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View, type TextInput } from 'react-native'
 import { FlashList, type ListRenderItem } from '@shopify/flash-list'
 import * as Haptics from 'expo-haptics'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -28,7 +28,7 @@ const skeletons = <View style={{ gap: 14 }}>{[0, 1, 2, 3, 4].map(i => <SkeletonC
 const Separator = () => <View style={{ height: 14 }} />
 const SEARCH_DEBOUNCE = 250
 
-export function JobsScreen({ open }: { open: (job: Job) => void }) {
+export function JobsScreen({ open, searchRef }: { open: (job: Job) => void; searchRef?: Ref<TextInput> }) {
   const { session } = useAccount()
   const jobState = useJobState()
   const [text, setText] = useState('')
@@ -76,7 +76,7 @@ export function JobsScreen({ open }: { open: (job: Job) => void }) {
     ListHeaderComponent={<View style={{ gap: 18, marginBottom: 20 }}>
       <Text style={s.eyebrow}>YOUR NEXT CHAPTER</Text><Text style={s.h1}>Good work.{'\n'}Closer to home.</Text>
       <Text style={s.body}>Find your next opportunity in Antigua & Barbuda.</Text>
-      <View style={[s.row, { alignItems: 'flex-end' }]}><View style={{ flex: 1 }}><Field label="Search jobs" value={text} onChangeText={setText} placeholder="Role, company or keyword" returnKeyType="search" onSubmitEditing={submit} autoCorrect={false} /></View>
+      <View style={[s.row, { alignItems: 'flex-end' }]}><View style={{ flex: 1 }}><Field ref={searchRef} label="Search jobs" value={text} onChangeText={setText} placeholder="Role, company or keyword" returnKeyType="search" onSubmitEditing={submit} autoCorrect={false} /></View>
         <Pressable accessibilityRole="button" accessibilityLabel="Search" onPress={submit} style={[s.button, { width: 52 }]}><Icon name="search" color={C.white} /></Pressable></View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
         {[['', 'All jobs'], ...Object.entries(types)].map(([value, label]) => <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: value === type }} onPress={() => setType(value)} style={[s.pill, s.chip, { paddingVertical: 11 }, value === type && s.pillActive]}><Text style={[s.pillText, value === type && { color: C.white }]}>{label}</Text></Pressable>)}

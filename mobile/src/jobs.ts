@@ -23,6 +23,22 @@ export async function getJobs(query = '', type = '', page = 0) {
   if (error) throw new Error('Could not load jobs. Check your connection and try again.')
   return { jobs: data as unknown as Job[], count: count ?? 0 }
 }
+const notExpired = () => `expires_at.is.null,expires_at.gt.${new Date().toISOString()}`
+// Home stat cards: active job count plus the number of distinct companies behind those jobs
+export async function getJobCounts() {
+  const { data, error, count } = await db.from('job_listings').select('company_id', { count: 'exact' })
+    .eq('status', 'active').or(notExpired()).limit(1000)
+  if (error) throw new Error('Could not load jobs. Check your connection and try again.')
+  const rows = data as { company_id: string | null }[]
+  return { jobs: count ?? rows.length, companies: new Set(rows.map(r => r.company_id).filter(Boolean)).size }
+}
+// Home "Latest jobs": newest active listings, same shape as the jobs list
+export async function getLatestJobs(limit = 5) {
+  const { data, error } = await db.from('job_listings').select(fields)
+    .eq('status', 'active').or(notExpired()).order('created_at', { ascending: false }).order('id').limit(limit)
+  if (error) throw new Error('Could not load jobs. Check your connection and try again.')
+  return data as unknown as Job[]
+}
 export function salary(job: Job) {
   if (!job.salary_visible || (!job.salary_min && !job.salary_max)) return 'Salary discussed with employer'
   const money = (n: number) => `EC$${n.toLocaleString()}`

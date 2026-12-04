@@ -1,0 +1,164 @@
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react'
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Image } from 'expo-image'
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
+import type { Ionicons } from '@expo/vector-icons'
+import { website } from './AccountScreens'
+import { JobCard } from './JobScreens'
+import { getJobCounts, getLatestJobs, type Job } from './jobs'
+import { requestJobsIntent, useJobState } from './jobState'
+import { Button, C, F, G, glassShadow, Icon, PressableScale, s, SkeletonCard } from './ui'
+
+export type HomeTarget = 'jobs' | 'saved' | 'applications' | 'account'
+type IconName = ComponentProps<typeof Ionicons>['name']
+const STALE_MS = 60_000 // coming back to Home refreshes quietly if the data is older than this
+
+const today = () => new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
+
+// Harbour photo card with a dark teal wash from the left so the white type stays legible
+function Hero({ date }: { date: string }) {
+  return <View style={{ height: 210, borderRadius: 22, overflow: 'hidden', backgroundColor: C.bgDark, ...glassShadow }}>
+    <Image source={require('../assets/home-hero.jpg')} contentFit="cover" transition={200} style={StyleSheet.absoluteFill}
+      accessibilityLabel="St. John's harbour, Antigua" accessibilityIgnoresInvertColors />
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Svg width="100%" height="100%">
+        <Defs><LinearGradient id="heroFade" x1="0" y1="0" x2="1" y2="0">
+          <Stop offset={0} stopColor={C.bgDark} stopOpacity={0.88} />
+          <Stop offset={0.65} stopColor={C.bgDark} stopOpacity={0} />
+        </LinearGradient>
+        <LinearGradient id="heroScrim" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset={0.45} stopColor={C.bgDark} stopOpacity={0} />
+          <Stop offset={1} stopColor={C.bgDark} stopOpacity={0.55} />
+        </LinearGradient></Defs>
+        <Rect x="0" y="0" width="100%" height="100%" fill="url(#heroFade)" />
+        <Rect x="0" y="0" width="100%" height="100%" fill="url(#heroScrim)" />
+      </Svg>
+    </View>
+    <View style={{ flex: 1, justifyContent: 'flex-end', padding: 20, gap: 8, maxWidth: '78%' }}>
+      <Text style={{ fontFamily: F.semibold, fontSize: 12, letterSpacing: .6, color: C.amber }}>{date}</Text>
+      <Text accessibilityRole="header" style={{ fontFamily: F.headingBold, fontSize: 27, lineHeight: 32, letterSpacing: -.4, color: C.white }}>Good work.{'\n'}Closer to home.</Text>
+      <Text style={{ fontFamily: F.body, fontSize: 13, lineHeight: 19, color: 'rgba(255,255,255,0.8)' }}>Find your next opportunity in Antigua & Barbuda.</Text>
+    </View>
+  </View>
+}
+
+// Looks like a search field, acts as a shortcut to the Find jobs search
+function SearchBar({ onPress }: { onPress: () => void }) {
+  return <PressableScale accessibilityRole="search" accessibilityLabel="Search jobs" accessibilityHint="Opens Find jobs with the search field ready" onPress={onPress}
+    style={({ pressed }) => [styles.glass, { borderRadius: 16, minHeight: 54, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }, pressed && { backgroundColor: G.active }]}>
+    <Icon name="search" color={C.muted} size={20} />
+    <Text style={{ flex: 1, fontFamily: F.body, fontSize: 15, color: C.muted }} numberOfLines={1}>Search jobs, companies...</Text>
+    <View style={{ width: StyleSheet.hairlineWidth, alignSelf: 'stretch', marginVertical: 14, backgroundColor: G.line }} />
+    <View style={[s.row, { gap: 6 }]}><Icon name="options-outline" size={18} /><Text style={{ fontFamily: F.semibold, fontSize: 13, color: C.teal }}>Filter</Text></View>
+  </PressableScale>
+}
+
+function Tile({ icon, tint, color }: { icon: IconName; tint: string; color: string }) {
+  return <View style={{ width: 42, height: 42, borderRadius: 13, backgroundColor: tint, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} color={color} size={21} /></View>
+}
+
+function StatCard({ label, icon, tint, color, value, onPress }: { label: string; icon: IconName; tint: string; color: string; value: number | null; onPress: () => void }) {
+  return <PressableScale containerStyle={{ flex: 1 }} accessibilityRole="button" accessibilityLabel={value === null ? label : `${value} ${label}`} onPress={onPress}
+    style={({ pressed }) => [styles.glass, { borderRadius: 20, padding: 16, gap: 14 }, pressed && { backgroundColor: G.active }]}>
+    <View style={[s.row, { justifyContent: 'space-between' }]}><Tile icon={icon} tint={tint} color={color} /><Icon name="arrow-forward" size={18} color={C.muted} /></View>
+    <View style={{ gap: 2 }}>
+      {/* Subtle placeholder dash while loading (or if the count could not be fetched) */}
+      <View style={{ height: 34, justifyContent: 'center' }}>{value === null
+        ? <View style={{ width: 22, height: 3, borderRadius: 2, backgroundColor: 'rgba(10,46,47,0.18)' }} />
+        : <Text style={{ fontFamily: F.headingBold, fontSize: 28, lineHeight: 34, color: C.ink }}>{value.toLocaleString()}</Text>}</View>
+      <Text style={{ fontFamily: F.medium, fontSize: 13, color: C.muted }}>{label}</Text>
+    </View>
+  </PressableScale>
+}
+
+function SectionHeader({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
+  return <View style={[s.row, { justifyContent: 'space-between', marginTop: 6 }]}>
+    <Text accessibilityRole="header" style={s.h2}>{title}</Text>
+    {action && onAction && <Pressable accessibilityRole="link" onPress={onAction} hitSlop={10} style={[s.row, { gap: 4 }]}>
+      <Text style={[s.link, { fontSize: 14 }]}>{action}</Text><Icon name="arrow-forward" size={15} />
+    </Pressable>}
+  </View>
+}
+
+type ExploreItem = { label: string; icon: IconName; tint: string; color: string; onPress: () => void }
+function ExploreGrid({ items }: { items: ExploreItem[] }) {
+  const rows: ExploreItem[][] = []
+  for (let i = 0; i < items.length; i += 3) rows.push(items.slice(i, i + 3))
+  return <View style={{ gap: 12 }}>{rows.map((row, r) => <View key={r} style={{ flexDirection: 'row', gap: 12 }}>
+    {row.map(item => <PressableScale key={item.label} containerStyle={{ flex: 1 }} accessibilityRole="button" accessibilityLabel={item.label} onPress={item.onPress}
+      style={({ pressed }) => [styles.glass, { borderRadius: 18, paddingVertical: 16, paddingHorizontal: 8, alignItems: 'center', gap: 10, minHeight: 112 }, pressed && { backgroundColor: G.active }]}>
+      <Tile icon={item.icon} tint={item.tint} color={item.color} />
+      <Text style={{ fontFamily: F.semibold, fontSize: 12, lineHeight: 16, color: C.ink, textAlign: 'center' }} numberOfLines={2}>{item.label}</Text>
+    </PressableScale>)}
+    {/* Keep tiles the same width when the last row is short */}
+    {Array.from({ length: 3 - row.length }, (_, i) => <View key={`pad${i}`} style={{ flex: 1 }} />)}
+  </View>)}</View>
+}
+
+const TEAL_TINT = C.wash, AMBER_TINT = '#FFF1DD', CORAL_TINT = 'rgba(231,111,81,0.12)'
+
+export function HomeScreen({ active, go }: { active: boolean; go: (tab: HomeTarget) => void }) {
+  const jobState = useJobState()
+  const [date, setDate] = useState(today)
+  const [counts, setCounts] = useState<{ jobs: number; companies: number } | null>(null)
+  const [latest, setLatest] = useState<Job[] | null>(null)
+  const [error, setError] = useState('')
+  const [pulling, setPulling] = useState(false)
+  const loadedAt = useRef(0)
+  const generation = useRef(0)
+  const load = useCallback(async () => {
+    const version = ++generation.current
+    setError('')
+    loadedAt.current = Date.now()
+    const [countResult, latestResult] = await Promise.allSettled([getJobCounts(), getLatestJobs(5)])
+    if (version !== generation.current) return
+    // Counts failing just leaves the quiet dash; the latest list shows a retry
+    if (countResult.status === 'fulfilled') setCounts(countResult.value)
+    if (latestResult.status === 'fulfilled') setLatest(latestResult.value)
+    else { setError(latestResult.reason instanceof Error ? latestResult.reason.message : 'Could not load jobs. Check your connection and try again.'); loadedAt.current = 0 }
+  }, [])
+  useEffect(() => () => { generation.current++ }, [])
+  // First load on mount, then a quiet refresh (and a fresh date) whenever Home comes back into view with stale data
+  useEffect(() => {
+    if (!active) return
+    setDate(today())
+    if (Date.now() - loadedAt.current > STALE_MS) void load()
+  }, [active, load])
+
+  const findJobs = useCallback(() => go('jobs'), [go])
+  const search = useCallback(() => { requestJobsIntent({ kind: 'search' }); go('jobs') }, [go])
+  const open = useCallback((job: Job) => { requestJobsIntent({ kind: 'open', job }); go('jobs') }, [go])
+  const explore: ExploreItem[] = [
+    { label: 'Saved jobs', icon: 'bookmark-outline', tint: TEAL_TINT, color: C.teal, onPress: () => go('saved') },
+    { label: 'My applications', icon: 'paper-plane-outline', tint: AMBER_TINT, color: C.warmHover, onPress: () => go('applications') },
+    // The Account tab has no dedicated alerts area yet, so this lands on Account
+    { label: 'Job alerts', icon: 'notifications-outline', tint: CORAL_TINT, color: C.coral, onPress: () => go('account') },
+    { label: 'For employers', icon: 'people-outline', tint: AMBER_TINT, color: C.warmHover, onPress: () => { void website('/employers') } },
+    { label: 'Browse all jobs', icon: 'compass-outline', tint: TEAL_TINT, color: C.teal, onPress: findJobs },
+    { label: 'About JobLink', icon: 'information-circle-outline', tint: CORAL_TINT, color: C.coral, onPress: () => { void website('/about') } },
+  ]
+
+  return <ScrollView contentContainerStyle={[s.content, { gap: 16 }]} showsVerticalScrollIndicator={false}
+    refreshControl={<RefreshControl refreshing={pulling} tintColor={C.teal} colors={[C.teal]} onRefresh={() => { setPulling(true); void load().finally(() => setPulling(false)) }} />}>
+    <Hero date={date} />
+    <SearchBar onPress={search} />
+    <View style={{ flexDirection: 'row', gap: 12 }}>
+      <StatCard label="Jobs" icon="briefcase-outline" tint={TEAL_TINT} color={C.teal} value={counts?.jobs ?? null} onPress={findJobs} />
+      <StatCard label="Companies" icon="business-outline" tint={AMBER_TINT} color={C.warmHover} value={counts?.companies ?? null} onPress={findJobs} />
+    </View>
+
+    <SectionHeader title="Latest jobs" action="See all jobs" onAction={findJobs} />
+    {/* Rendered straight into this ScrollView (no nested list) so the page scrolls as one */}
+    {latest === null && !error && <View style={{ gap: 14 }}>{[0, 1, 2].map(i => <SkeletonCard key={i} />)}</View>}
+    {!!error && latest === null && <><Text accessibilityRole="alert" style={s.error}>{error}</Text><Button secondary title="Try again" onPress={() => { void load() }} /></>}
+    {latest !== null && !latest.length && <Text style={s.body}>New opportunities will appear here as employers post them.</Text>}
+    {latest?.map(job => <JobCard key={job.id} job={job} open={open} status={jobState.applied.has(job.id) ? 'Applied' : undefined} />)}
+
+    <SectionHeader title="Explore JobLink" />
+    <ExploreGrid items={explore} />
+  </ScrollView>
+}
+
+const styles = StyleSheet.create({
+  glass: { backgroundColor: G.panel, borderWidth: 1, borderColor: G.ring, borderTopColor: G.edge, ...glassShadow },
+})
