@@ -8,11 +8,9 @@ export type Job = {
   company: { company_name: string; logo_url: string | null } | null;
 }
 export const fields = 'id,title,description,category,location,job_type,created_at,expires_at,is_featured,salary_min,salary_max,salary_visible,company:companies(company_name,logo_url)'
-export async function getJobs(query = '', type = '', page = 0, category = '') {
-  let request = db.from('job_listings').select(`${fields},company_search:companies()`, { count: 'exact' })
-    .eq('status', 'active').or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
-    .order('is_featured', { ascending: false }).order('created_at', { ascending: false }).order('id')
-    .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1)
+// Search, job type and category filters shared by the list and the filter sheet's live count, so both always agree
+type Filterable<T> = { ilike(column: string, pattern: string): T; or(filters: string): T; eq(column: string, value: string): T }
+function withFilters<T extends Filterable<T>>(request: T, query: string, type: string, category: string): T {
   if (query.trim()) {
     const pattern = `%${query.trim().replace(/[\\%_]/g, c => `\\${c}`)}%`
     const quoted = `"${pattern.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
@@ -20,9 +18,23 @@ export async function getJobs(query = '', type = '', page = 0, category = '') {
   }
   if (type) request = request.eq('job_type', type)
   if (category) request = request.eq('category', category)
+  return request
+}
+export async function getJobs(query = '', type = '', page = 0, category = '') {
+  const request = withFilters(db.from('job_listings').select(`${fields},company_search:companies()`, { count: 'exact' })
+    .eq('status', 'active').or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
+    .order('is_featured', { ascending: false }).order('created_at', { ascending: false }).order('id')
+    .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1), query, type, category)
   const { data, error, count } = await request
   if (error) throw new Error('Could not load jobs. Check your connection and try again.')
   return { jobs: data as unknown as Job[], count: count ?? 0 }
+}
+// Filter sheet "Show N jobs": the exact count the list header would show for these filters, fetching one id row at most
+export async function countJobs(query = '', type = '', category = '') {
+  const { error, count } = await withFilters(db.from('job_listings').select('id,company_search:companies()', { count: 'exact' })
+    .eq('status', 'active').or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`).limit(1), query, type, category)
+  if (error) throw new Error('Could not load jobs. Check your connection and try again.')
+  return count ?? 0
 }
 const notExpired = () => `expires_at.is.null,expires_at.gt.${new Date().toISOString()}`
 // Home stat cards: active job count plus the number of distinct companies behind those jobs

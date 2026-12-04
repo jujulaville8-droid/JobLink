@@ -8,7 +8,8 @@ import { useAccount } from './Auth'
 import { getJobs, salary, types, type Job } from './jobs'
 import { getJobState, hydrateJobState, markApplied, markSaved, useJobState } from './jobState'
 import { useReconnectRetry } from './connectivity'
-import { Button, C, CompanyLogo, Empty, Field, G, Icon, PressableScale, s, SkeletonCard, Wash } from './ui'
+import { FilterSheet, type JobFilters } from './FilterSheet'
+import { Button, C, CompanyLogo, Empty, F, Field, G, Icon, PressableScale, s, SkeletonCard, Wash } from './ui'
 
 export const JobCard = memo(function JobCard({ job, open, status }: { job: Job; open: (job: Job) => void; status?: string }) {
   const onPress = useCallback(() => open(job), [open, job])
@@ -39,6 +40,7 @@ export function JobsScreen({ open, searchRef, categoryRequest, active = true }: 
   const [query, setQuery] = useState('')
   const [type, setType] = useState('')
   const [category, setCategory] = useState(() => categoryRequest?.category ?? '')
+  const [sheetOpen, setSheetOpen] = useState(false)
   const listRef = useRef<FlashListRef<Job>>(null)
   const handledRequest = useRef(categoryRequest?.id ?? 0)
   const [jobs, setJobs] = useState<Job[]>([])
@@ -72,8 +74,16 @@ export function JobsScreen({ open, searchRef, categoryRequest, active = true }: 
     if (!categoryRequest || categoryRequest.id === handledRequest.current) return
     handledRequest.current = categoryRequest.id
     setCategory(categoryRequest.category); setType(''); setText(''); setQuery('')
+    setSheetOpen(false)
     listRef.current?.scrollToOffset({ offset: 0, animated: false })
   }, [categoryRequest])
+  // Filter sheet "Show N jobs": apply the draft as-is and go back to the top of the list
+  const applyFilters = useCallback((next: JobFilters) => {
+    setSheetOpen(false); setType(next.type); setCategory(next.category)
+    listRef.current?.scrollToOffset({ offset: 0, animated: false })
+  }, [])
+  const closeSheet = useCallback(() => setSheetOpen(false), [])
+  const activeFilters = (type ? 1 : 0) + (category ? 1 : 0)
   // Live search: typing settles for 250ms before searching. The search button / return key submit immediately.
   useEffect(() => {
     const timer = setTimeout(() => setQuery(text.trim()), SEARCH_DEBOUNCE)
@@ -92,23 +102,24 @@ export function JobsScreen({ open, searchRef, categoryRequest, active = true }: 
   const empty = filtered
     ? <Empty icon="search-outline" title={query ? 'No jobs match your search' : 'No jobs match these filters'} body={`Nothing found for ${blockers}. Try changing or clearing them.`}><Button title="Clear filters" onPress={clearFilters} /></Empty>
     : <Empty icon="briefcase-outline" title="No jobs posted yet" body="New opportunities will appear here as employers post them." />
-  return <FlashList ref={listRef} data={jobs} keyExtractor={j => j.id} renderItem={renderItem} extraData={jobState.applied}
+  return <><FlashList ref={listRef} data={jobs} keyExtractor={j => j.id} renderItem={renderItem} extraData={jobState.applied}
     contentContainerStyle={{ padding: 22, paddingBottom: 40 }} ItemSeparatorComponent={Separator}
     refreshing={pulling} onRefresh={() => { setPulling(true); void load().finally(() => setPulling(false)) }}
     keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
     ListHeaderComponent={<View style={{ gap: 18, marginBottom: 20 }}>
       <Text style={s.eyebrow}>YOUR NEXT CHAPTER</Text><Text style={s.h1}>Good work.{'\n'}Closer to home.</Text>
       <Text style={s.body}>Find your next opportunity in Antigua & Barbuda.</Text>
-      <View style={[s.row, { alignItems: 'flex-end' }]}><View style={{ flex: 1 }}><Field ref={searchRef} label="Search jobs" value={text} onChangeText={setText} placeholder="Role, company or keyword" returnKeyType="search" onSubmitEditing={submit} autoCorrect={false} /></View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Search" onPress={submit} style={[s.button, { width: 52 }]}><Icon name="search" color={C.white} /></Pressable></View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-        {[['', 'All jobs'], ...Object.entries(types)].map(([value, label]) => <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: value === type }} onPress={() => setType(value)} style={[s.pill, s.chip, { paddingVertical: 11 }, value === type && s.pillActive]}><Text style={[s.pillText, value === type && { color: C.white }]}>{label}</Text></Pressable>)}
-      </ScrollView>
-      {!!category && <View style={[s.row, { flexWrap: 'wrap' }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Category: ${category}. Remove filter`} onPress={() => setCategory('')} hitSlop={6}
-          style={[s.pill, s.pillActive, s.row, { gap: 6, paddingVertical: 9, maxWidth: '100%' }]}>
-          <Text style={[s.pillText, { color: C.white, flexShrink: 1 }]} numberOfLines={1}>Category: {category}</Text><Icon name="close" color={C.white} size={16} />
-        </Pressable></View>}
+      <View style={[s.row, { alignItems: 'flex-end', gap: 8 }]}><View style={{ flex: 1 }}><Field ref={searchRef} label="Search jobs" value={text} onChangeText={setText} placeholder="Role, company or keyword" returnKeyType="search" onSubmitEditing={submit} autoCorrect={false} /></View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Search" onPress={submit} style={[s.button, { width: 52 }]}><Icon name="search" color={C.white} /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={activeFilters ? `Filter, ${activeFilters}` : 'Filter'} onPress={() => setSheetOpen(true)}
+          style={({ pressed }) => [s.button, s.chip, styles.filterButton, pressed && { backgroundColor: G.active }]}>
+          <Icon name="options-outline" size={20} /><Text style={[s.buttonText, { color: C.teal, fontSize: 15 }]}>Filter</Text>
+          {activeFilters > 0 && <View style={styles.badge}><Text style={styles.badgeText}>{activeFilters}</Text></View>}
+        </Pressable></View>
+      {activeFilters > 0 && <View style={[s.row, { flexWrap: 'wrap', gap: 8 }]}>
+        {!!category && <FilterChip label={`Category: ${category}`} onRemove={() => setCategory('')} />}
+        {!!type && <FilterChip label={`Job type: ${types[type] || type}`} onRemove={() => setType('')} />}
+      </View>}
       <View style={[s.row, { justifyContent: 'space-between', minHeight: 20 }]}>{firstLoad ? <View /> : <Text style={s.label}>{busy ? 'Finding opportunities…' : `${count} ${count === 1 ? 'opportunity' : 'opportunities'}`}</Text>}
         {filtered && <Pressable accessibilityRole="button" onPress={clearFilters}><Text style={s.link}>Clear filters</Text></Pressable>}</View>
       {!!error && <><Text accessibilityRole="alert" style={s.error}>{error}</Text><Button secondary title="Try again" onPress={() => load()} /></>}
@@ -116,7 +127,21 @@ export function JobsScreen({ open, searchRef, categoryRequest, active = true }: 
     ListEmptyComponent={firstLoad ? skeletons : !busy && !error ? empty : null}
     ListFooterComponent={jobs.length < count ? <Button secondary busy={busy} title="Load more jobs" onPress={() => load(page + 1)} /> : <View style={{ height: 10 }} />}
   />
+    <FilterSheet visible={sheetOpen} applied={{ type, category }} query={query} appliedCount={busy || error ? null : count} onApply={applyFilters} onClose={closeSheet} />
+  </>
 }
+// Removable chip for one active filter; the x clears just that filter
+function FilterChip({ label, onRemove }: { label: string; onRemove: () => void }) {
+  return <Pressable accessibilityRole="button" accessibilityLabel={`${label}. Remove filter`} onPress={onRemove} hitSlop={6}
+    style={[s.pill, s.pillActive, s.row, { gap: 6, paddingVertical: 9, maxWidth: '100%' }]}>
+    <Text style={[s.pillText, { color: C.white, flexShrink: 1 }]} numberOfLines={1}>{label}</Text><Icon name="close" color={C.white} size={16} />
+  </Pressable>
+}
+const styles = StyleSheet.create({
+  filterButton: { flexDirection: 'row', gap: 6, paddingHorizontal: 14, borderRadius: 12 },
+  badge: { position: 'absolute', top: -6, right: -6, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: C.amber, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: C.white },
+  badgeText: { fontFamily: F.bold, fontSize: 11, color: C.white },
+})
 
 type DetailProps = { job: Job; initialSaved: boolean; close: () => void; signIn: () => void; onChanged: () => void }
 // The job detail itself: header, scrolling body and a sticky Apply bar. Renders immediately from the job it is given;
