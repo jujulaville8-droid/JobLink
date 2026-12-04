@@ -1,5 +1,6 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useFonts } from 'expo-font'
+import * as SplashScreen from 'expo-splash-screen'
 import { Fraunces_500Medium, Fraunces_600SemiBold, Fraunces_700Bold } from '@expo-google-fonts/fraunces'
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter'
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native'
@@ -61,8 +62,19 @@ function Shell() {
     <JobDetail job={job} close={() => setJob(null)} signIn={signIn} onChanged={onChanged} />
   </SafeAreaView></View>
 }
+// Keep the native splash up until fonts are ready; a no-op if it has already hidden (e.g. fast refresh)
+SplashScreen.preventAutoHideAsync().catch(() => {})
+// Shown in place of the UI while fonts load: ivory background with the logo mark, matching the native splash
+function StartupMark() {
+  return <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}>
+    <StatusBar style="dark" />
+    <Image source={require('./assets/joblink-icon.png')} style={{ width: 120, height: 120 }} resizeMode="contain" accessibilityLabel="JobLinks" />
+  </View>
+}
 export default function App() {
-  const [fontsLoaded] = useFonts({ Fraunces_500Medium, Fraunces_600SemiBold, Fraunces_700Bold, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold })
-  if (!fontsLoaded) return null
+  const [fontsLoaded, fontError] = useFonts({ Fraunces_500Medium, Fraunces_600SemiBold, Fraunces_700Bold, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold })
+  const ready = fontsLoaded || !!fontError
+  useEffect(() => { if (ready) SplashScreen.hideAsync().catch(() => {}) }, [ready])
+  if (!fontsLoaded) return <StartupMark />
   return <GestureHandlerRootView style={{ flex: 1 }}><SafeAreaProvider><Auth><Shell /></Auth></SafeAreaProvider></GestureHandlerRootView>
 }
