@@ -5,9 +5,10 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import type { Ionicons } from '@expo/vector-icons'
 import { website } from './AccountScreens'
 import { JobCard } from './JobScreens'
-import { getJobCounts, getLatestJobs, type Job } from './jobs'
+import Animated from 'react-native-reanimated'
+import { getJobCategories, getJobCounts, getLatestJobs, type CategoryCount, type Job } from './jobs'
 import { requestJobsIntent, useJobState } from './jobState'
-import { Button, C, F, G, glassShadow, Icon, PressableScale, s, SkeletonCard } from './ui'
+import { Button, C, F, G, glassShadow, Icon, PressableScale, s, SkeletonCard, usePulse } from './ui'
 
 export type HomeTarget = 'jobs' | 'saved' | 'applications' | 'account'
 type IconName = ComponentProps<typeof Ionicons>['name']
@@ -96,12 +97,52 @@ function ExploreGrid({ items }: { items: ExploreItem[] }) {
 }
 
 const TEAL_TINT = C.wash, AMBER_TINT = '#FFF1DD', CORAL_TINT = 'rgba(231,111,81,0.12)'
+const TINTS = [{ tint: TEAL_TINT, color: C.teal }, { tint: AMBER_TINT, color: C.warmHover }, { tint: CORAL_TINT, color: C.coral }]
+
+const CATEGORY_ICONS: Record<string, IconName> = {
+  'Food & Beverage': 'restaurant', 'Tourism & Hospitality': 'bed', 'Cleaning & Maintenance': 'sparkles', 'Retail & Trade': 'cart',
+  'Administrative & Office': 'clipboard', Healthcare: 'medical', Construction: 'hammer', 'Transportation & Logistics': 'car',
+  'Customer Service': 'headset', 'Marketing & Media': 'megaphone', 'Real Estate & Property': 'home', Accounting: 'calculator',
+  'Government & Civil Service': 'flag', Other: 'grid',
+}
+
+function CategorySkeleton() {
+  const pulse = usePulse()
+  return <Animated.View accessible={false} importantForAccessibility="no-hide-descendants" style={[styles.glass, styles.categoryTile, pulse]}>
+    <View style={[styles.bone, { width: 42, height: 42, borderRadius: 13 }]} />
+    <View style={{ gap: 8 }}><View style={[styles.bone, { width: '75%', height: 12 }]} /><View style={[styles.bone, { width: '40%', height: 10 }]} /></View>
+  </Animated.View>
+}
+
+// Two tiles per row; null while loading shows four skeleton tiles
+function CategoryGrid({ items, onPick }: { items: CategoryCount[] | null; onPick: (category: string) => void }) {
+  const cells: (CategoryCount | null)[] = items ?? [null, null, null, null]
+  const rows: (CategoryCount | null)[][] = []
+  for (let i = 0; i < cells.length; i += 2) rows.push(cells.slice(i, i + 2))
+  return <View style={{ gap: 12 }}>{rows.map((row, r) => <View key={r} style={{ flexDirection: 'row', gap: 12 }}>
+    {row.map((item, c) => {
+      if (!item) return <View key={`skeleton${c}`} style={{ flex: 1 }}><CategorySkeleton /></View>
+      const { tint, color } = TINTS[(r * 2 + c) % TINTS.length]
+      const jobs = `${item.count} ${item.count === 1 ? 'job' : 'jobs'}`
+      return <PressableScale key={item.category} containerStyle={{ flex: 1 }} accessibilityRole="button" accessibilityLabel={`${item.category}, ${jobs}`} onPress={() => onPick(item.category)}
+        style={({ pressed }) => [styles.glass, styles.categoryTile, pressed && { backgroundColor: G.active }]}>
+        <Tile icon={CATEGORY_ICONS[item.category] ?? 'briefcase'} tint={tint} color={color} />
+        <View style={{ gap: 2 }}>
+          <Text style={{ fontFamily: F.semibold, fontSize: 14, lineHeight: 19, color: C.ink }} numberOfLines={2}>{item.category}</Text>
+          <Text style={{ fontFamily: F.medium, fontSize: 13, color: C.muted }}>{jobs}</Text>
+        </View>
+      </PressableScale>
+    })}
+    {row.length < 2 && <View style={{ flex: 1 }} />}
+  </View>)}</View>
+}
 
 export function HomeScreen({ active, go }: { active: boolean; go: (tab: HomeTarget) => void }) {
   const jobState = useJobState()
   const [date, setDate] = useState(today)
   const [counts, setCounts] = useState<{ jobs: number; companies: number } | null>(null)
   const [latest, setLatest] = useState<Job[] | null>(null)
+  const [categories, setCategories] = useState<CategoryCount[] | null>(null)
   const [error, setError] = useState('')
   const [pulling, setPulling] = useState(false)
   const loadedAt = useRef(0)
@@ -110,10 +151,13 @@ export function HomeScreen({ active, go }: { active: boolean; go: (tab: HomeTarg
     const version = ++generation.current
     setError('')
     loadedAt.current = Date.now()
-    const [countResult, latestResult] = await Promise.allSettled([getJobCounts(), getLatestJobs(5)])
+    const [countResult, latestResult, categoryResult] = await Promise.allSettled([getJobCounts(), getLatestJobs(5), getJobCategories()])
     if (version !== generation.current) return
     // Counts failing just leaves the quiet dash; the latest list shows a retry
     if (countResult.status === 'fulfilled') setCounts(countResult.value)
+    // Categories failing hides the section quietly (an empty list renders nothing); a failed refresh keeps what is shown
+    if (categoryResult.status === 'fulfilled') setCategories(categoryResult.value)
+    else setCategories(old => old ?? [])
     if (latestResult.status === 'fulfilled') setLatest(latestResult.value)
     else { setError(latestResult.reason instanceof Error ? latestResult.reason.message : 'Could not load jobs. Check your connection and try again.'); loadedAt.current = 0 }
   }, [])
@@ -128,6 +172,9 @@ export function HomeScreen({ active, go }: { active: boolean; go: (tab: HomeTarg
   const findJobs = useCallback(() => go('jobs'), [go])
   const search = useCallback(() => { requestJobsIntent({ kind: 'search' }); go('jobs') }, [go])
   const open = useCallback((job: Job) => { requestJobsIntent({ kind: 'open', job }); go('jobs') }, [go])
+  const pickCategory = useCallback((category: string) => { requestJobsIntent({ kind: 'category', category }); go('jobs') }, [go])
+  // "All jobs" / "See all jobs": clear any active filters so the list really shows everything
+  const allJobs = useCallback(() => { requestJobsIntent({ kind: 'all' }); go('jobs') }, [go])
   const explore: ExploreItem[] = [
     { label: 'Saved jobs', icon: 'bookmark-outline', tint: TEAL_TINT, color: C.teal, onPress: () => go('saved') },
     { label: 'My applications', icon: 'paper-plane-outline', tint: AMBER_TINT, color: C.warmHover, onPress: () => go('applications') },
@@ -147,7 +194,12 @@ export function HomeScreen({ active, go }: { active: boolean; go: (tab: HomeTarg
       <StatCard label="Companies" icon="business-outline" tint={AMBER_TINT} color={C.warmHover} value={counts?.companies ?? null} onPress={findJobs} />
     </View>
 
-    <SectionHeader title="Latest jobs" action="See all jobs" onAction={findJobs} />
+    {(categories === null || categories.length > 0) && <>
+      <SectionHeader title="Categories" action="All jobs" onAction={allJobs} />
+      <CategoryGrid items={categories} onPick={pickCategory} />
+    </>}
+
+    <SectionHeader title="Latest jobs" action="See all jobs" onAction={allJobs} />
     {/* Rendered straight into this ScrollView (no nested list) so the page scrolls as one */}
     {latest === null && !error && <View style={{ gap: 14 }}>{[0, 1, 2].map(i => <SkeletonCard key={i} />)}</View>}
     {!!error && latest === null && <><Text accessibilityRole="alert" style={s.error}>{error}</Text><Button secondary title="Try again" onPress={() => { void load() }} /></>}
@@ -161,4 +213,6 @@ export function HomeScreen({ active, go }: { active: boolean; go: (tab: HomeTarg
 
 const styles = StyleSheet.create({
   glass: { backgroundColor: G.panel, borderWidth: 1, borderColor: G.ring, borderTopColor: G.edge, ...glassShadow },
+  categoryTile: { borderRadius: 20, padding: 16, gap: 12, minHeight: 132 },
+  bone: { backgroundColor: 'rgba(10,46,47,0.07)', borderRadius: 8 },
 })

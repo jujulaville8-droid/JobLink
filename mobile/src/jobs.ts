@@ -8,7 +8,7 @@ export type Job = {
   company: { company_name: string; logo_url: string | null } | null;
 }
 export const fields = 'id,title,description,category,location,job_type,created_at,expires_at,is_featured,salary_min,salary_max,salary_visible,company:companies(company_name,logo_url)'
-export async function getJobs(query = '', type = '', page = 0) {
+export async function getJobs(query = '', type = '', page = 0, category = '') {
   let request = db.from('job_listings').select(`${fields},company_search:companies()`, { count: 'exact' })
     .eq('status', 'active').or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
     .order('is_featured', { ascending: false }).order('created_at', { ascending: false }).order('id')
@@ -19,6 +19,7 @@ export async function getJobs(query = '', type = '', page = 0) {
     request = request.ilike('company_search.company_name', pattern).or(`title.ilike.${quoted},description.ilike.${quoted},company_search.not.is.null`)
   }
   if (type) request = request.eq('job_type', type)
+  if (category) request = request.eq('category', category)
   const { data, error, count } = await request
   if (error) throw new Error('Could not load jobs. Check your connection and try again.')
   return { jobs: data as unknown as Job[], count: count ?? 0 }
@@ -31,6 +32,21 @@ export async function getJobCounts() {
   if (error) throw new Error('Could not load jobs. Check your connection and try again.')
   const rows = data as { company_id: string | null }[]
   return { jobs: count ?? rows.length, companies: new Set(rows.map(r => r.company_id).filter(Boolean)).size }
+}
+// Home "Categories": one query for the category of every active listing, grouped client side.
+// Most jobs first, ties alphabetical; listings without a category are left out.
+export type CategoryCount = { category: string; count: number }
+export async function getJobCategories(): Promise<CategoryCount[]> {
+  const { data, error } = await db.from('job_listings').select('category')
+    .eq('status', 'active').or(notExpired()).limit(1000)
+  if (error) throw new Error('Could not load categories.')
+  const counts = new Map<string, number>()
+  for (const { category } of data as { category: string | null }[]) {
+    // Keep the stored value exactly so the Find jobs equality filter matches it
+    if (category?.trim()) counts.set(category, (counts.get(category) ?? 0) + 1)
+  }
+  return [...counts].map(([category, count]) => ({ category, count }))
+    .sort((a, b) => b.count - a.count || a.category.localeCompare(b.category))
 }
 // Home "Latest jobs": newest active listings, same shape as the jobs list
 export async function getLatestJobs(limit = 5) {

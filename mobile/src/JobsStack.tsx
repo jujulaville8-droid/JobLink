@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, type RefObject } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import type { TextInput } from 'react-native'
 import { createNavigationContainerRef, DefaultTheme, NavigationContainer, NavigationIndependentTree, StackActions, type Theme } from '@react-navigation/native'
 import { createNativeStackNavigator, type NativeStackNavigationProp } from '@react-navigation/native-stack'
-import { JobDetailScreen, JobsScreen } from './JobScreens'
+import { JobDetailScreen, JobsScreen, type CategoryRequest } from './JobScreens'
 import { getJobState, takeJobsIntent } from './jobState'
 import type { Job } from './jobs'
 import { C } from './ui'
@@ -13,9 +13,9 @@ const Stack = createNativeStackNavigator<JobsStackParams>()
 const theme: Theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: 'transparent', primary: C.teal } }
 const detailParams = (job: Job) => ({ job, saved: getJobState().saved.has(job.id) })
 
-function JobsList({ navigation, searchRef }: { navigation: NativeStackNavigationProp<JobsStackParams, 'JobsList'>; searchRef: RefObject<TextInput | null> }) {
+function JobsList({ navigation, searchRef, categoryRequest }: { navigation: NativeStackNavigationProp<JobsStackParams, 'JobsList'>; searchRef: RefObject<TextInput | null>; categoryRequest: CategoryRequest | null }) {
   const open = useCallback((job: Job) => navigation.push('JobDetail', detailParams(job)), [navigation])
-  return <JobsScreen open={open} searchRef={searchRef} />
+  return <JobsScreen open={open} searchRef={searchRef} categoryRequest={categoryRequest} />
 }
 
 // Find jobs tab: its own independent navigation tree, so the custom tab shell around it is untouched.
@@ -23,6 +23,9 @@ function JobsList({ navigation, searchRef }: { navigation: NativeStackNavigation
 export function JobsStack({ active, signIn, onChanged }: { active: boolean; signIn: () => void; onChanged: () => void }) {
   const nav = useRef(createNavigationContainerRef<JobsStackParams>()).current
   const searchRef = useRef<TextInput>(null)
+  // Category taps from Home: a fresh id per tap so the list applies each one exactly once, even the same category twice
+  const [categoryRequest, setCategoryRequest] = useState<CategoryRequest | null>(null)
+  const requestId = useRef(0)
   const activeRef = useRef(active)
   activeRef.current = active
   const consume = useCallback(() => {
@@ -36,16 +39,20 @@ export function JobsStack({ active, signIn, onChanged }: { active: boolean; sign
       nav.dispatch(StackActions.push('JobDetail', detailParams(next.job)))
       return
     }
-    // Search: back to the list first if a detail is open, then focus once the field is on screen
+    // Search, category and all jobs: back to the list first if a detail is open
     const onDetail = route?.name !== 'JobsList'
     if (onDetail) nav.dispatch(StackActions.popToTop())
+    if (next.kind === 'category') { setCategoryRequest({ id: ++requestId.current, category: next.category }); return }
+    // All jobs: an empty category is a full reset (category, job type, search text, scroll to top)
+    if (next.kind === 'all') { setCategoryRequest({ id: ++requestId.current, category: '' }); return }
+    // Search: focus once the field is on screen
     setTimeout(() => { if (activeRef.current) searchRef.current?.focus() }, onDetail ? 400 : 80)
   }, [nav])
   useEffect(() => { if (active) consume() }, [active, consume])
   return <NavigationIndependentTree><NavigationContainer ref={nav} theme={theme} onReady={consume}>
     <Stack.Navigator screenOptions={{ headerShown: false, gestureEnabled: true, fullScreenGestureEnabled: true }}>
       <Stack.Screen name="JobsList" options={{ contentStyle: { backgroundColor: 'transparent' } }}>
-        {({ navigation }) => <JobsList navigation={navigation} searchRef={searchRef} />}
+        {({ navigation }) => <JobsList navigation={navigation} searchRef={searchRef} categoryRequest={categoryRequest} />}
       </Stack.Screen>
       <Stack.Screen name="JobDetail" options={{ contentStyle: { backgroundColor: C.bg } }}>
         {({ navigation, route }) => <JobDetailScreen job={route.params.job} initialSaved={route.params.saved}

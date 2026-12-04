@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useRef, useState, type Ref } from 'react'
 import { Alert, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View, type TextInput } from 'react-native'
-import { FlashList, type ListRenderItem } from '@shopify/flash-list'
+import { FlashList, type FlashListRef, type ListRenderItem } from '@shopify/flash-list'
 import * as Haptics from 'expo-haptics'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { api, db, SITE } from './client'
@@ -28,12 +28,18 @@ const skeletons = <View style={{ gap: 14 }}>{[0, 1, 2, 3, 4].map(i => <SkeletonC
 const Separator = () => <View style={{ height: 14 }} />
 const SEARCH_DEBOUNCE = 250
 
-export function JobsScreen({ open, searchRef }: { open: (job: Job) => void; searchRef?: Ref<TextInput> }) {
+// A category picked on Home (empty category = "All jobs", a full filter reset). `id` changes on every tap so each request is applied once.
+export type CategoryRequest = { id: number; category: string }
+
+export function JobsScreen({ open, searchRef, categoryRequest }: { open: (job: Job) => void; searchRef?: Ref<TextInput>; categoryRequest?: CategoryRequest | null }) {
   const { session } = useAccount()
   const jobState = useJobState()
   const [text, setText] = useState('')
   const [query, setQuery] = useState('')
   const [type, setType] = useState('')
+  const [category, setCategory] = useState(() => categoryRequest?.category ?? '')
+  const listRef = useRef<FlashListRef<Job>>(null)
+  const handledRequest = useRef(categoryRequest?.id ?? 0)
   const [jobs, setJobs] = useState<Job[]>([])
   const [count, setCount] = useState(0)
   const [page, setPage] = useState(0)
@@ -42,12 +48,12 @@ export function JobsScreen({ open, searchRef }: { open: (job: Job) => void; sear
   const [error, setError] = useState('')
   // Request sequence number: only the newest request may write results, so a slow older search never overwrites a newer one
   const generation = useRef(0)
-  const lastType = useRef(type)
+  const lastFilter = useRef(`${type}|${category}`)
   async function load(next = 0) {
     const version = ++generation.current
     setBusy(true); setError('')
     try {
-      const result = await getJobs(query, type, next)
+      const result = await getJobs(query, type, next, category)
       if (version !== generation.current) return
       setJobs(old => next ? [...old, ...result.jobs] : result.jobs); setCount(result.count); setPage(next)
     } catch (e) { if (version === generation.current) setError((e as Error).message) }
@@ -55,10 +61,18 @@ export function JobsScreen({ open, searchRef }: { open: (job: Job) => void; sear
   }
   useEffect(() => {
     // Filter changes reset to skeletons as before; live search keeps current results on screen until the new ones land
-    if (lastType.current !== type) { lastType.current = type; setJobs([]); setCount(0) }
+    const filter = `${type}|${category}`
+    if (lastFilter.current !== filter) { lastFilter.current = filter; setJobs([]); setCount(0) }
     void load()
     return () => { generation.current++ }
-  }, [query, type])
+  }, [query, type, category])
+  // Category from Home: show only that category (or all categories when empty), drop the type filter and search text, back to the top
+  useEffect(() => {
+    if (!categoryRequest || categoryRequest.id === handledRequest.current) return
+    handledRequest.current = categoryRequest.id
+    setCategory(categoryRequest.category); setType(''); setText(''); setQuery('')
+    listRef.current?.scrollToOffset({ offset: 0, animated: false })
+  }, [categoryRequest])
   // Live search: typing settles for 250ms before searching. The search button / return key submit immediately.
   useEffect(() => {
     const timer = setTimeout(() => setQuery(text.trim()), SEARCH_DEBOUNCE)
@@ -69,7 +83,7 @@ export function JobsScreen({ open, searchRef }: { open: (job: Job) => void; sear
   const renderItem = useCallback<ListRenderItem<Job>>(({ item }) => <JobCard job={item} open={open} status={jobState.applied.has(item.id) ? 'Applied' : undefined} />, [open, jobState.applied])
   // First load (nothing to show yet): skeleton cards instead of spinner + status text. Refreshes keep the list on screen.
   const firstLoad = busy && !jobs.length && !error
-  return <FlashList data={jobs} keyExtractor={j => j.id} renderItem={renderItem} extraData={jobState.applied}
+  return <FlashList ref={listRef} data={jobs} keyExtractor={j => j.id} renderItem={renderItem} extraData={jobState.applied}
     contentContainerStyle={{ padding: 22, paddingBottom: 40 }} ItemSeparatorComponent={Separator}
     refreshing={pulling} onRefresh={() => { setPulling(true); void load().finally(() => setPulling(false)) }}
     keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
@@ -80,8 +94,14 @@ export function JobsScreen({ open, searchRef }: { open: (job: Job) => void; sear
         <Pressable accessibilityRole="button" accessibilityLabel="Search" onPress={submit} style={[s.button, { width: 52 }]}><Icon name="search" color={C.white} /></Pressable></View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
         {[['', 'All jobs'], ...Object.entries(types)].map(([value, label]) => <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: value === type }} onPress={() => setType(value)} style={[s.pill, s.chip, { paddingVertical: 11 }, value === type && s.pillActive]}><Text style={[s.pillText, value === type && { color: C.white }]}>{label}</Text></Pressable>)}
-      </ScrollView><View style={[s.row, { justifyContent: 'space-between', minHeight: 20 }]}>{firstLoad ? <View /> : <Text style={s.label}>{busy ? 'Finding opportunities…' : `${count} ${count === 1 ? 'opportunity' : 'opportunities'}`}</Text>}
-        {(query || type) && <Pressable accessibilityRole="button" onPress={() => { setText(''); setQuery(''); setType('') }}><Text style={s.link}>Clear filters</Text></Pressable>}</View>
+      </ScrollView>
+      {!!category && <View style={[s.row, { flexWrap: 'wrap' }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Category: ${category}. Remove filter`} onPress={() => setCategory('')} hitSlop={6}
+          style={[s.pill, s.pillActive, s.row, { gap: 6, paddingVertical: 9, maxWidth: '100%' }]}>
+          <Text style={[s.pillText, { color: C.white, flexShrink: 1 }]} numberOfLines={1}>Category: {category}</Text><Icon name="close" color={C.white} size={16} />
+        </Pressable></View>}
+      <View style={[s.row, { justifyContent: 'space-between', minHeight: 20 }]}>{firstLoad ? <View /> : <Text style={s.label}>{busy ? 'Finding opportunities…' : `${count} ${count === 1 ? 'opportunity' : 'opportunities'}`}</Text>}
+        {(query || type || category) && <Pressable accessibilityRole="button" onPress={() => { setText(''); setQuery(''); setType(''); setCategory('') }}><Text style={s.link}>Clear filters</Text></Pressable>}</View>
       {!!error && <><Text accessibilityRole="alert" style={s.error}>{error}</Text><Button secondary title="Try again" onPress={() => load()} /></>}
     </View>}
     ListEmptyComponent={firstLoad ? skeletons : !busy && !error ? <Empty title="No matches yet" body="Try another keyword or job type. New opportunities will appear here as employers post them." /> : null}

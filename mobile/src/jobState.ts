@@ -45,9 +45,10 @@ export async function hydrateJobState(userId: string | undefined) {
   })
 }
 
-// One-shot hand-off from Home to the Find jobs tab: focus its search field, or open a job's detail in its stack.
+// One-shot hand-off from Home to the Find jobs tab: focus its search field, open a job's detail in its stack,
+// show one category, or show all jobs (clear category, job type and search, back to the top).
 // Single slot (latest request wins); JobsStack takes it when the tab becomes active, so it fires once only.
-export type JobsIntent = { kind: 'search' } | { kind: 'open'; job: Job }
+export type JobsIntent = { kind: 'search' } | { kind: 'open'; job: Job } | { kind: 'category'; category: string } | { kind: 'all' }
 let intent: JobsIntent | null = null
 export function requestJobsIntent(next: JobsIntent) { intent = next }
 export function takeJobsIntent() { const next = intent; intent = null; return next }
