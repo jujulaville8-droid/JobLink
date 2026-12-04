@@ -83,17 +83,19 @@ export function jobType(job: Job) {
 // Detail pill: relative posted label from created_at, by local calendar day. Weeks from 14 days (rounded down),
 // the plain date beyond 8 weeks ('Posted 4 Nov', with the year when it is not this year). '' when the date is unusable.
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-export function postedLabel(createdAt?: string | null, now = new Date()) {
-  const date = new Date(clean(createdAt))
-  if (!clean(createdAt) || Number.isNaN(date.getTime())) return ''
+export function postedLabel(createdAt?: string | null, now = new Date()) { return dateLabel('Posted', createdAt, now) }
+// Same scale with another verb: application rows read 'Applied today', 'Applied 3 days ago', 'Applied 12 Nov'
+export function dateLabel(verb: string, iso?: string | null, now = new Date()) {
+  const date = new Date(clean(iso))
+  if (!clean(iso) || Number.isNaN(date.getTime())) return ''
   const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
   const days = Math.max(0, Math.round((day(now) - day(date)) / 86_400_000))
-  if (days === 0) return 'Posted today'
-  if (days === 1) return 'Posted yesterday'
-  if (days < 14) return `Posted ${days} days ago`
-  if (days <= 56) return `Posted ${Math.floor(days / 7)} weeks ago`
+  if (days === 0) return `${verb} today`
+  if (days === 1) return `${verb} yesterday`
+  if (days < 14) return `${verb} ${days} days ago`
+  if (days <= 56) return `${verb} ${Math.floor(days / 7)} weeks ago`
   const year = date.getFullYear() === now.getFullYear() ? '' : ` ${date.getFullYear()}`
-  return `Posted ${date.getDate()} ${MONTHS[date.getMonth()]}${year}`
+  return `${verb} ${date.getDate()} ${MONTHS[date.getMonth()]}${year}`
 }
 
 // Description sections. A heading is a short line (6 words or fewer, no sentence punctuation) built from a recognised

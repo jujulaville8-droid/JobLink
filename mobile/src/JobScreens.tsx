@@ -14,24 +14,55 @@ import { FilterSheet, type JobFilters } from './FilterSheet'
 import { SortSheet } from './SortSheet'
 import { Button, C, CompanyLogo, Empty, F, Field, G, glassShadow, hitSlopFor, Icon, ICON, LINK_HEIGHT, MOTION, PressableScale, s, SIZE, SkeletonCard, SPACE, TYPE, useSkeletonGate, Wash } from './ui'
 
-export const JobCard = memo(function JobCard({ job, open, status }: { job: Job; open: (job: Job) => void; status?: string }) {
-  const onPress = useCallback(() => open(job), [open, job])
+// Saved and Applications status pills: one restrained treatment per tone, on the shared small pill shape.
+// neutral: glass (Applied); teal: light teal tint (Viewed, Interview); muted: quiet grey (Not selected, Closed, No longer available)
+export type ChipTone = 'neutral' | 'teal' | 'muted'
+export type StatusChip = { label: string; tone: ChipTone }
+const chipTone: Record<ChipTone, { box: object; text: object }> = {
+  neutral: { box: s.chip, text: { color: C.ink } },
+  teal: { box: { backgroundColor: 'rgba(13,115,119,0.12)' }, text: { color: C.dark } },
+  muted: { box: { backgroundColor: 'rgba(10,46,47,0.06)' }, text: { color: C.muted } },
+}
+export function StatusPill({ chip }: { chip: StatusChip }) {
+  const tone = chipTone[chip.tone]
+  return <View style={[s.pill, tone.box]}><Text style={[s.pillText, tone.text]}>{chip.label}</Text></View>
+}
+export const UNAVAILABLE_NOTE = 'This job is no longer available.'
+// Unsave control for rows that cannot open their detail (where the in-page save button lives)
+export function RemoveSaved({ onRemove }: { onRemove: () => void }) {
+  return <Pressable accessibilityRole="button" accessibilityLabel="Remove from saved jobs" hitSlop={hitSlopFor(ICON.md)} onPress={onRemove}
+    style={({ pressed }) => pressed && { opacity: .5 }}><Icon name="bookmark" size={ICON.md} /></Pressable>
+}
+
+// `unavailable`: the listing is closed or expired. The card renders muted, a tap shows a short inline note instead of
+// opening the detail, and `onRemove` (Saved only) keeps an unsave control on the row. `chip` and `date` are the
+// Applications status pill and applied date; `status` stays the warm Applied pill used by the feed and Saved.
+export const JobCard = memo(function JobCard({ job, open, status, chip, date, unavailable, onRemove }: {
+  job: Job; open: (job: Job) => void; status?: string; chip?: StatusChip; date?: string; unavailable?: boolean; onRemove?: () => void
+}) {
+  const [note, setNote] = useState(false)
+  const onPress = useCallback(() => unavailable ? setNote(x => !x) : open(job), [open, job, unavailable])
   // Every line renders only when its trimmed value is non-empty; the card's gap closes up around hidden lines
   const company = clean(job.company?.company_name) || 'Employer', location = clean(job.location), title = clean(job.title)
   const type = jobType(job), pay = salary(job)
-  return <PressableScale accessibilityRole="button" accessibilityLabel={`View ${job.title} at ${company}`} onPress={onPress} style={({ pressed }) => [s.card, pressed && { backgroundColor: C.wash }]}>
+  const dim = unavailable && { color: C.muted }
+  return <PressableScale accessibilityRole="button" accessibilityLabel={unavailable ? `${job.title} at ${company}, no longer available` : `View ${job.title} at ${company}`} onPress={onPress} style={({ pressed }) => [s.card, pressed && { backgroundColor: C.wash }]}>
     <View style={s.row}>
-      <CompanyLogo name={company} uri={job.company?.logo_url} />
-      <View style={{ flex: 1 }}><Text style={s.label}>{company}</Text>{!!location && <Text style={s.meta}>{location}</Text>}</View>
-      <Icon name="arrow-up-right-box-outline" size={ICON.md} />
+      <View style={unavailable && { opacity: .55 }}><CompanyLogo name={company} uri={job.company?.logo_url} /></View>
+      <View style={{ flex: 1 }}><Text style={[s.label, dim]}>{company}</Text>{!!location && <Text style={s.meta}>{location}</Text>}</View>
+      {onRemove ? <RemoveSaved onRemove={onRemove} /> : !unavailable && <Icon name="arrow-up-right-box-outline" size={ICON.md} />}
     </View>
-    {!!title && <Text style={s.cardTitle}>{title}</Text>}
-    {(!!type || !!status || job.is_featured) && <View style={[s.row, { flexWrap: 'wrap' }]}>
-      {!!type && <View style={s.pill}><Text style={s.pillText}>{type}</Text></View>}
+    {!!title && <Text style={[s.cardTitle, dim]}>{title}</Text>}
+    {(!!type || !!status || !!chip || unavailable || job.is_featured) && <View style={[s.row, { flexWrap: 'wrap' }]}>
+      {!!type && <View style={[s.pill, unavailable && { opacity: .7 }]}><Text style={s.pillText}>{type}</Text></View>}
+      {!!chip && <StatusPill chip={chip} />}
       {!!status && <View style={[s.pill, { backgroundColor: '#FFF1DD' }]}><Text style={s.pillText}>{status}</Text></View>}
-      {job.is_featured && <Text style={s.eyebrow}>FEATURED</Text>}
+      {unavailable && !chip && <StatusPill chip={{ label: 'No longer available', tone: 'muted' }} />}
+      {job.is_featured && !unavailable && <Text style={s.eyebrow}>FEATURED</Text>}
     </View>}
     {!!pay && <Text style={s.meta}>{pay}</Text>}
+    {!!date && <Text style={s.meta}>{date}</Text>}
+    {unavailable && note && <Text accessibilityLiveRegion="polite" style={s.meta}>{UNAVAILABLE_NOTE}</Text>}
   </PressableScale>
 })
 const skeletons = <View style={{ gap: SPACE.stack }}>{[0, 1, 2, 3, 4].map(i => <SkeletonCard key={i} />)}</View>

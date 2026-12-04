@@ -3,20 +3,53 @@ import { ActivityIndicator, Alert, Linking, RefreshControl, ScrollView, Text, Te
 import * as WebBrowser from 'expo-web-browser'
 import { api, db, SITE } from './client'
 import { useAccount } from './Auth'
-import { fields, type Job } from './jobs'
-import { JobCard } from './JobScreens'
-import { getJobState, jobStateKey, markFirstName, useJobState } from './jobState'
+import { dateLabel, fields, type Job } from './jobs'
+import { JobCard, RemoveSaved, StatusPill, UNAVAILABLE_NOTE, type StatusChip } from './JobScreens'
+import { getJobState, jobStateKey, markFirstName, markSaved, useJobState } from './jobState'
 import { useReconnectRetry } from './connectivity'
-import { Button, C, Empty, Field, s, SkeletonCard, SPACE, useSkeletonGate } from './ui'
+import { Button, C, Empty, Field, PressableScale, s, SkeletonCard, SPACE, useSkeletonGate } from './ui'
 
 const validEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())
 export async function website(path: string) {
   try { await WebBrowser.openBrowserAsync(`${SITE}${path}`, { toolbarColor: C.bg, controlsColor: C.teal }) }
   catch { Alert.alert('Could not open the website', 'Please try again.') }
 }
+
+// Saved and Applications rows. `job` is null when row level security hides the listing from seekers, which happens
+// once it is no longer active (closed, paused, back in moderation); expired listings still return, with expires_at.
+type LibraryJob = Job & { status?: string | null }
+type LibraryItem = { id: string; job_id: string; job: LibraryJob | null; status?: string; applied_at?: string }
+const libraryFields = `${fields},status`
+export function isUnavailable(job: LibraryJob | null, now = Date.now()) {
+  if (!job) return true
+  if (job.status && job.status !== 'active') return true
+  const expires = job.expires_at ? new Date(job.expires_at).getTime() : NaN
+  return !Number.isNaN(expires) && expires <= now
+}
+// applications.status (enum application_status, set by the employer): applied (default), interview, rejected, hold.
+// Legacy shortlisted and hired were migrated to interview and hold. An employer stage always wins; otherwise a listing
+// that is no longer available reads Closed, and an application the employer has not acted on reads Applied.
+export function applicationChip(status: string | undefined, unavailable: boolean): StatusChip {
+  if (status === 'interview' || status === 'shortlisted') return { label: 'Interview', tone: 'teal' }
+  if (status === 'rejected') return { label: 'Not selected', tone: 'muted' }
+  if (unavailable) return { label: 'Closed', tone: 'muted' }
+  // On hold: the employer has reviewed the application and kept it without a decision
+  if (status === 'hold' || status === 'hired') return { label: 'Viewed', tone: 'teal' }
+  return { label: 'Applied', tone: 'neutral' }
+}
+// Row whose listing the seeker can no longer read at all: only the status, date and (Saved) the unsave control remain
+function UnavailableCard({ chip, date, onRemove }: { chip: StatusChip; date?: string; onRemove?: () => void }) {
+  const [note, setNote] = useState(false)
+  return <PressableScale accessibilityRole="button" accessibilityLabel={chip.label} onPress={() => setNote(x => !x)} style={({ pressed }) => [s.card, pressed && { backgroundColor: C.wash }]}>
+    <View style={[s.row, { justifyContent: 'space-between' }]}><StatusPill chip={chip} />{onRemove && <RemoveSaved onRemove={onRemove} />}</View>
+    {!!date && <Text style={s.meta}>{date}</Text>}
+    {note && <Text accessibilityLiveRegion="polite" style={s.meta}>{UNAVAILABLE_NOTE}</Text>}
+  </PressableScale>
+}
+
 export function LibraryScreen({ mode, active = true, open, signIn, revision, browseJobs }: { mode: 'saved' | 'applications'; active?: boolean; open: (job: Job) => void; signIn: () => void; revision: number; browseJobs?: () => void }) {
   const { session, account } = useAccount()
-  const [items, setItems] = useState<{ id: string; job: Job; status?: string }[]>([])
+  const [items, setItems] = useState<LibraryItem[]>([])
   const [busy, setBusy] = useState(false)
   // loaded: a load for the current account has finished at least once, so later loads are refreshes (no skeleton)
   const [loaded, setLoaded] = useState(false)
@@ -44,10 +77,11 @@ export function LibraryScreen({ mode, active = true, open, signIn, revision, bro
         if (profile.error) throw new Error('Could not load your profile.')
         if (!profile.data) return
         const result = mode === 'saved'
-          ? await db.from('saved_jobs').select(`id,job:job_listings(${fields})`).eq('seeker_id', profile.data.id).order('created_at', { ascending: false }).limit(100)
-          : await db.from('applications').select(`id,status,job:job_listings(${fields})`).eq('seeker_id', profile.data.id).order('applied_at', { ascending: false }).limit(100)
+          ? await db.from('saved_jobs').select(`id,job_id,job:job_listings(${libraryFields})`).eq('seeker_id', profile.data.id).order('saved_at', { ascending: false }).limit(100)
+          : await db.from('applications').select(`id,job_id,status,applied_at,job:job_listings(${libraryFields})`).eq('seeker_id', profile.data.id).order('applied_at', { ascending: false }).limit(100)
         if (result.error) throw new Error('Could not load your list. Please try again.')
-        if (active) setItems((result.data as unknown as { id: string; job: Job; status?: string }[]).filter(item => item.job))
+        // The embed is a left join, so rows whose listing is closed or hidden come back with job null and stay listed
+        if (active) setItems(result.data as unknown as LibraryItem[])
       } catch (e) { if (active) setError((e as Error).message) }
       finally { if (active) { setBusy(false); setLoaded(true); setPulling(false) } }
     })()
@@ -63,6 +97,17 @@ export function LibraryScreen({ mode, active = true, open, signIn, revision, bro
   // Skeleton rows only on the first load for this account, gated so fast loads skip it and shown ones do not flicker
   const skeleton = useSkeletonGate(busy && !loaded && !pulling)
   const title = mode === 'saved' ? 'Your shortlist.' : 'Your next steps.'
+  const now = Date.now()
+  // Unsave from the row itself (closed listings cannot open their detail): drop it at once, restore by reloading on failure.
+  // Clearing the id from the shared store also refreshes this list quietly through the store fingerprint above.
+  async function removeSaved(item: LibraryItem) {
+    const user = session?.user.id
+    if (!user) return
+    setItems(list => list.filter(x => x.id !== item.id))
+    const { error } = await db.from('saved_jobs').delete().eq('id', item.id)
+    if (error) { Alert.alert('Something went wrong. Please try again.'); setReload(x => x + 1); return }
+    markSaved(item.job_id, false, user)
+  }
   if (!session) return <Empty full title={title} body="Sign in with your JobLinks account to keep your hiring journey in one place."><Button title="Sign in" onPress={signIn} /></Empty>
   if (account?.role === 'employer') return <Empty full title="Your employer workspace" body="Review your vacancies and manage hiring from the Account tab." />
   return <ScrollView contentContainerStyle={s.content}
@@ -72,7 +117,19 @@ export function LibraryScreen({ mode, active = true, open, signIn, revision, bro
     {!skeleton && loaded && !error && !items.length && (mode === 'saved'
       ? <Empty icon="bookmark-outline" title="No saved jobs yet" body="Use Save for later on any job and it will appear here.">{browseJobs && <Button title="Browse jobs" onPress={browseJobs} />}</Empty>
       : <Empty icon="paper-plane-outline" title="You have not applied yet" body="Jobs you apply to will show here with their status.">{browseJobs && <Button title="Find jobs" onPress={browseJobs} />}</Empty>)}
-    {!skeleton && items.map(item => <JobCard key={item.id} job={item.job} open={open} status={item.status ? ({ applied: 'Applied', interview: 'Interview', rejected: 'Not selected', hold: 'On hold' }[item.status] || item.status) : jobState.applied.has(item.job.id) ? 'Applied' : undefined} />)}
+    {!skeleton && items.map(item => {
+      const unavailable = isUnavailable(item.job, now)
+      if (mode === 'saved') {
+        const onRemove = unavailable ? () => void removeSaved(item) : undefined
+        return item.job
+          ? <JobCard key={item.id} job={item.job} open={open} status={jobState.applied.has(item.job.id) ? 'Applied' : undefined} unavailable={unavailable} onRemove={onRemove} />
+          : <UnavailableCard key={item.id} chip={{ label: 'No longer available', tone: 'muted' }} onRemove={onRemove} />
+      }
+      const chip = applicationChip(item.status, unavailable), date = dateLabel('Applied', item.applied_at)
+      return item.job
+        ? <JobCard key={item.id} job={item.job} open={open} chip={chip} date={date} unavailable={unavailable} />
+        : <UnavailableCard key={item.id} chip={chip} date={date} />
+    })}
     <Button secondary title="Refresh" busy={busy} onPress={() => setReload(x => x + 1)} />
     {items.length >= 100 && <Button secondary title="See full history on the website" onPress={() => website(mode === 'saved' ? '/saved' : '/applications')} />}
   </ScrollView>
