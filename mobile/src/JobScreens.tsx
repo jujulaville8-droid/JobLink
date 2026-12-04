@@ -6,11 +6,12 @@ import * as Haptics from 'expo-haptics'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { api, db, SITE } from './client'
 import { useAccount } from './Auth'
-import { clean, getJobCategories, getJobs, jobType, parseDescription, postedLabel, salary, types, type CategoryCount, type DescriptionParts, type Job } from './jobs'
+import { clean, getJobCategories, getJobs, jobType, parseDescription, postedLabel, salary, sorts, types, type CategoryCount, type DescriptionParts, type Job, type JobSort } from './jobs'
 import { markApplied, markSaved, useJobState } from './jobState'
 import { useReconnectRetry } from './connectivity'
 import { clearRecentSearches, loadRecentSearches, recordSearch, removeRecentSearch, useRecentSearches } from './recentSearches'
 import { FilterSheet, type JobFilters } from './FilterSheet'
+import { SortSheet } from './SortSheet'
 import { Button, C, CompanyLogo, Empty, F, Field, G, glassShadow, hitSlopFor, Icon, ICON, LINK_HEIGHT, MOTION, PressableScale, s, SIZE, SkeletonCard, SPACE, TYPE, useSkeletonGate, Wash } from './ui'
 
 export const JobCard = memo(function JobCard({ job, open, status }: { job: Job; open: (job: Job) => void; status?: string }) {
@@ -46,7 +47,10 @@ export function JobsScreen({ open, searchRef, categoryRequest, active = true }: 
   const [query, setQuery] = useState('')
   const [type, setType] = useState('')
   const [category, setCategory] = useState(() => categoryRequest?.category ?? '')
+  // Sort lives beside the filters: same screen state (survives feed -> detail -> back), same query, same reset to the top
+  const [sort, setSort] = useState<JobSort>('recent')
   const [sheetOpen, setSheetOpen] = useState(false)
+  const [sortOpen, setSortOpen] = useState(false)
   const [focused, setFocused] = useState(false)
   const listRef = useRef<FlashListRef<Job>>(null)
   const handledRequest = useRef(categoryRequest?.id ?? 0)
@@ -58,12 +62,12 @@ export function JobsScreen({ open, searchRef, categoryRequest, active = true }: 
   const [error, setError] = useState('')
   // Request sequence number: only the newest request may write results, so a slow older search never overwrites a newer one
   const generation = useRef(0)
-  const lastFilter = useRef(`${type}|${category}`)
+  const lastFilter = useRef(`${type}|${category}|${sort}`)
   async function load(next = 0) {
     const version = ++generation.current
     setBusy(true); setError('')
     try {
-      const result = await getJobs(query, type, next, category)
+      const result = await getJobs(query, type, next, category, sort)
       if (version !== generation.current) return
       setJobs(old => next ? [...old, ...result.jobs] : result.jobs); setCount(result.count); setPage(next)
     } catch (e) { if (version === generation.current) setError((e as Error).message) }
@@ -71,17 +75,17 @@ export function JobsScreen({ open, searchRef, categoryRequest, active = true }: 
   }
   useEffect(() => {
     // Filter changes reset to skeletons as before; live search keeps current results on screen until the new ones land
-    const filter = `${type}|${category}`
+    const filter = `${type}|${category}|${sort}`
     if (lastFilter.current !== filter) { lastFilter.current = filter; setJobs([]); setCount(0) }
     void load()
     return () => { generation.current++ }
-  }, [query, type, category])
+  }, [query, type, category, sort])
   // Category from Home: show only that category (or all categories when empty), drop the type filter and search text, back to the top
   useEffect(() => {
     if (!categoryRequest || categoryRequest.id === handledRequest.current) return
     handledRequest.current = categoryRequest.id
     setCategory(categoryRequest.category); setType(''); setText(''); setQuery('')
-    setSheetOpen(false)
+    setSheetOpen(false); setSortOpen(false)
     listRef.current?.scrollToOffset({ offset: 0, animated: false })
   }, [categoryRequest])
   // Filter sheet "Show N jobs": apply the draft as-is and go back to the top of the list
@@ -90,6 +94,12 @@ export function JobsScreen({ open, searchRef, categoryRequest, active = true }: 
     listRef.current?.scrollToOffset({ offset: 0, animated: false })
   }, [])
   const closeSheet = useCallback(() => setSheetOpen(false), [])
+  // Sort menu: a new order reloads from page 0 (the feed is server-paginated) and goes back to the top
+  const pickSort = useCallback((next: JobSort) => {
+    setSortOpen(false); setSort(next)
+    listRef.current?.scrollToOffset({ offset: 0, animated: false })
+  }, [])
+  const closeSort = useCallback(() => setSortOpen(false), [])
   const activeFilters = (type ? 1 : 0) + (category ? 1 : 0)
   // Live search: typing settles for 250ms before searching. The search button / return key submit immediately.
   useEffect(() => {
@@ -142,14 +152,22 @@ export function JobsScreen({ open, searchRef, categoryRequest, active = true }: 
         {!!category && <FilterChip label={`Category: ${category}`} onRemove={() => setCategory('')} />}
         {!!type && <FilterChip label={`Job type: ${types[type] || type}`} onRemove={() => setType('')} />}
       </View>}
-      {!landing && <><View style={[s.row, { justifyContent: 'space-between', minHeight: 20 }]}>{firstLoad || skeleton ? <View /> : <Text style={s.label}>{busy ? 'Finding opportunities…' : `${count} ${count === 1 ? 'opportunity' : 'opportunities'}`}</Text>}
-        {filtered && <Pressable accessibilityRole="button" onPress={clearFilters} hitSlop={hitSlopFor(LINK_HEIGHT)}><Text style={[s.link, s.onWash]}>Clear filters</Text></Pressable>}</View>
+      {!landing && <><View style={[s.row, { justifyContent: 'space-between', minHeight: 20 }]}>{firstLoad || skeleton ? <View style={{ flex: 1 }} /> : <Text style={[s.label, { flexShrink: 1 }]} numberOfLines={1}>{busy ? 'Finding opportunities…' : `${count} ${count === 1 ? 'opportunity' : 'opportunities'}`}</Text>}
+        <View style={[s.row, { gap: SPACE.lg }]}>
+          {filtered && <Pressable accessibilityRole="button" onPress={clearFilters} hitSlop={hitSlopFor(LINK_HEIGHT)}><Text style={[s.link, s.onWash]}>Clear filters</Text></Pressable>}
+          <Pressable accessibilityRole="button" accessibilityLabel={`Sort, ${sorts[sort]}`} onPress={() => setSortOpen(true)} hitSlop={hitSlopFor(LINK_HEIGHT)}
+            style={({ pressed }) => [s.row, { gap: 2 }, pressed && { opacity: .6 }]}>
+            <Text style={[s.meta, { color: C.ink }]}>{sorts[sort]}</Text><Icon name="chevron-down" size={ICON.sm} color={C.muted} />
+          </Pressable>
+        </View></View>
       {!!error && <><Text accessibilityRole="alert" style={s.error}>{error}</Text><Button secondary title="Try again" onPress={() => load()} /></>}</>}
     </View>}
     ListEmptyComponent={landing ? <SearchLanding onRecent={pickRecent} onCategory={pickCategory} /> : skeleton ? skeletons : !firstLoad && !error ? empty : null}
-    ListFooterComponent={!landing && !skeleton && jobs.length < count ? <Button secondary busy={busy} title="Load more jobs" onPress={() => load(page + 1)} /> : null}
+    ListFooterComponent={landing || skeleton || !count ? null : jobs.length < count ? <Button secondary busy={busy} title="Load more jobs" onPress={() => load(page + 1)} />
+      : error ? null : <Text style={[s.caption, styles.endOfList]}>{`You have seen ${count === 1 ? '' : 'all '}${count} ${filtered ? 'matching ' : ''}${count === 1 ? 'job' : 'jobs'}`}</Text>}
     ListFooterComponentStyle={{ paddingTop: SPACE.stack }}
   />
+    <SortSheet visible={sortOpen} value={sort} onPick={pickSort} onClose={closeSort} />
     <FilterSheet visible={sheetOpen} applied={{ type, category }} query={query} appliedCount={busy || error ? null : count} onApply={applyFilters} onClose={closeSheet} />
   </>
 }
@@ -244,6 +262,8 @@ const styles = StyleSheet.create({
   recentRow: { minHeight: 48 },
   recentHit: { flex: 1, minHeight: 48 },
   recentDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: G.line },
+  // End of feed: one quiet centred line once every result is loaded
+  endOfList: { textAlign: 'center', paddingTop: SPACE.xl, paddingBottom: SPACE.sm },
 })
 
 type DetailProps = { job: Job; close: () => void; signIn: () => void; onChanged: () => void }

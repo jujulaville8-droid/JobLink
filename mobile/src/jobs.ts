@@ -20,10 +20,17 @@ function withFilters<T extends Filterable<T>>(request: T, query: string, type: s
   if (category) request = request.eq('category', category)
   return request
 }
-export async function getJobs(query = '', type = '', page = 0, category = '') {
-  const request = withFilters(db.from('job_listings').select(`${fields},company_search:companies()`, { count: 'exact' })
+// Feed order. The list is server-paginated, so the sort is part of the query: every page continues the same order.
+// recent: featured first, then newest (the original feed order). closing: soonest expires_at first, no expiry last.
+export type JobSort = 'recent' | 'closing'
+export const sorts: Record<JobSort, string> = { recent: 'Most recent', closing: 'Closing soon' }
+export async function getJobs(query = '', type = '', page = 0, category = '', sort: JobSort = 'recent') {
+  let request = db.from('job_listings').select(`${fields},company_search:companies()`, { count: 'exact' })
     .eq('status', 'active').or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
-    .order('is_featured', { ascending: false }).order('created_at', { ascending: false }).order('id')
+  request = sort === 'closing'
+    ? request.order('expires_at', { ascending: true, nullsFirst: false })
+    : request.order('is_featured', { ascending: false })
+  request = withFilters(request.order('created_at', { ascending: false }).order('id')
     .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1), query, type, category)
   const { data, error, count } = await request
   if (error) throw new Error('Could not load jobs. Check your connection and try again.')
