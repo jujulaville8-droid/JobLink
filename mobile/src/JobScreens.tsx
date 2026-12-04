@@ -9,7 +9,7 @@ import { clean, getJobs, jobType, salary, types, type Job } from './jobs'
 import { markApplied, markSaved, useJobState } from './jobState'
 import { useReconnectRetry } from './connectivity'
 import { FilterSheet, type JobFilters } from './FilterSheet'
-import { Button, C, CompanyLogo, Empty, F, Field, G, hitSlopFor, Icon, ICON, LINK_HEIGHT, PressableScale, s, SIZE, SkeletonCard, SPACE, TYPE, useSkeletonGate, Wash } from './ui'
+import { Button, C, CompanyLogo, Empty, F, Field, G, glassShadow, hitSlopFor, Icon, ICON, LINK_HEIGHT, PressableScale, s, SIZE, SkeletonCard, SPACE, TYPE, useSkeletonGate, Wash } from './ui'
 
 export const JobCard = memo(function JobCard({ job, open, status }: { job: Job; open: (job: Job) => void; status?: string }) {
   const onPress = useCallback(() => open(job), [open, job])
@@ -233,14 +233,29 @@ function JobDetailBody({ job, close, signIn, onChanged, closeIcon, bottomInset }
         <Button secondary title={saved ? 'Remove from saved jobs' : 'Save for later'} disabled={!!busy} onPress={toggleSave} />
       </>}
     </ScrollView>
-    {canApply && <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: SPACE.gutter, paddingTop: SPACE.md, paddingBottom: Math.max(SPACE.md, bottomInset), backgroundColor: G.header, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: G.line }}>
-      <Button title={applied ? 'Application submitted' : session ? 'Apply for this job' : 'Sign in to apply'} icon={applied ? 'checkmark-circle' : undefined} busy={busy === 'apply'} disabled={applied || !!busy} onPress={() => {
+    {canApply && <View style={[s.row, barStyles.bar, { paddingBottom: Math.max(SPACE.md, bottomInset) }]}>
+      {/* Same toggleSave and store as the in-page button, so both always agree */}
+      <PressableScale accessibilityRole="button" accessibilityLabel={saved ? 'Remove from saved jobs' : 'Save for later'} accessibilityState={{ selected: saved, disabled: !!busy }} disabled={!!busy} onPress={toggleSave}
+        containerStyle={[barStyles.saveCircle, !!busy && { opacity: .65 }]}
+        style={({ pressed }) => [barStyles.saveHit, pressed && { backgroundColor: C.wash }]}>
+        <Icon name={saved ? 'bookmark' : 'bookmark-outline'} size={ICON.md} />
+      </PressableScale>
+      <View style={{ flex: 1 }}><Button title={applied ? 'Application submitted' : session ? 'Apply for this job' : 'Sign in to apply'} icon={applied ? 'checkmark-circle' : undefined} busy={busy === 'apply'} disabled={applied || !!busy} onPress={() => {
         if (!session) { close(); signIn(); return }
         Alert.alert('Send your application?', 'Your profile and introduction will be shared with the employer or JobLinks hiring team.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Send application', onPress: () => { void apply() } }])
-      }} />
+      }} /></View>
     </View>}
   </>
 }
+const SAVE_SIZE = 44
+const barStyles = StyleSheet.create({
+  // Opaque warm base so scrolled content never shows through behind any part of the row (circle included)
+  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, gap: SPACE.md, paddingHorizontal: SPACE.gutter, paddingTop: SPACE.md, backgroundColor: C.bg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: G.line },
+  // 44pt glass circle beside Apply, drawn on the row item itself (the PressableScale wrapper). Bright glass fill,
+  // teal-tinted ring with the white top edge and the chrome shadow, like the tab dock, so it reads against the bar.
+  saveCircle: { width: SAVE_SIZE, height: SAVE_SIZE, flexShrink: 0, borderRadius: SAVE_SIZE / 2, backgroundColor: G.active, borderWidth: 1, borderColor: G.line, borderTopColor: G.edge, ...glassShadow },
+  saveHit: { flex: 1, borderRadius: SAVE_SIZE / 2, alignItems: 'center', justifyContent: 'center' },
+})
 // Bar height (12 top + 52 button + 12 bottom); the safe-area part is added on top where it applies
 const APPLY_BAR_SPACE = SPACE.md + SIZE.control + SPACE.md
 

@@ -5,11 +5,12 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import type { Ionicons } from '@expo/vector-icons'
 import { website } from './AccountScreens'
 import { JobCard } from './JobScreens'
-import Animated from 'react-native-reanimated'
+import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated'
 import { clean, getJobCategories, getJobCounts, getLatestJobs, jobType, type CategoryCount, type Job } from './jobs'
-import { requestJobsIntent, useJobState } from './jobState'
+import { requestJobsIntent, useFirstName, useJobState } from './jobState'
 import { useIsOffline, useReconnectRetry } from './connectivity'
-import { bone, Button, C, CompanyLogo, F, G, glassShadow, hitSlopFor, Icon, ICON, LINK_HEIGHT, PressableScale, RADIUS, s, SIZE, SkeletonCard, SPACE, TYPE, usePulse } from './ui'
+import { useAccount } from './Auth'
+import { bone, Button, C, CompanyLogo, F, G, glassShadow, hitSlopFor, Icon, ICON, LINK_HEIGHT, MOTION, PressableScale, RADIUS, s, SIZE, SkeletonCard, SPACE, TYPE, usePulse } from './ui'
 
 export type HomeTarget = 'jobs' | 'saved' | 'applications' | 'account'
 type IconName = ComponentProps<typeof Ionicons>['name']
@@ -17,6 +18,16 @@ const STALE_MS = 60_000 // coming back to Home refreshes quietly if the data is 
 const LATEST_COUNT = 5, LISTING_POOL = 30 // Latest jobs shows the newest 5; Popular jobs ranks from the wider pool of the same fetch
 
 const today = () => new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
+// Device-local time of day: morning until noon, afternoon until 6pm, evening after
+const greetingNow = () => { const hour = new Date().getHours(); return hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening' }
+
+// Fades in once on mount with the standard enter curve (skipped under Reduce Motion). Home stays mounted across tab
+// switches, so it never replays; later text changes (the name arriving, the time of day moving on) just update in place.
+function Greeting({ greeting, name }: { greeting: string; name: string }) {
+  return <Animated.View entering={FadeIn.duration(220).easing(MOTION.enter).reduceMotion(ReduceMotion.System)} style={{ marginBottom: -SPACE.xs }}>
+    <Text numberOfLines={1} style={{ fontFamily: F.heading, fontSize: 20, lineHeight: 26, letterSpacing: -.2, color: C.ink }}>{name ? `${greeting}, ${name}` : greeting}</Text>
+  </Animated.View>
+}
 
 // Harbour photo card with a dark teal wash from the left so the white type stays legible
 function Hero({ date }: { date: string }) {
@@ -195,6 +206,10 @@ function PopularRow({ jobs, open }: { jobs: Job[]; open: (job: Job) => void }) {
 export function HomeScreen({ active, go }: { active: boolean; go: (tab: HomeTarget) => void }) {
   const jobState = useJobState()
   const [date, setDate] = useState(today)
+  const [greeting, setGreeting] = useState(greetingNow)
+  const { session } = useAccount()
+  const storedName = useFirstName()
+  const firstName = session ? storedName : ''
   const [counts, setCounts] = useState<{ jobs: number; companies: number } | null>(null)
   const [latest, setLatest] = useState<Job[] | null>(null)
   const [categories, setCategories] = useState<CategoryCount[] | null>(null)
@@ -224,7 +239,7 @@ export function HomeScreen({ active, go }: { active: boolean; go: (tab: HomeTarg
   // First load on mount, then a quiet refresh (and a fresh date) whenever Home comes back into view with stale data
   useEffect(() => {
     if (!active) return
-    setDate(today())
+    setDate(today()); setGreeting(greetingNow())
     if (Date.now() - loadedAt.current > STALE_MS) void load()
   }, [active, load])
   // Back online: reload once if any section failed, nothing has loaded yet, or the data has gone stale
@@ -249,6 +264,7 @@ export function HomeScreen({ active, go }: { active: boolean; go: (tab: HomeTarg
 
   return <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}
     refreshControl={<RefreshControl refreshing={pulling} tintColor={C.teal} colors={[C.teal]} onRefresh={() => { setPulling(true); void load().finally(() => setPulling(false)) }} />}>
+    <Greeting greeting={greeting} name={firstName} />
     <Hero date={date} />
     <SearchBar onPress={search} />
     <View style={{ flexDirection: 'row', gap: SPACE.md }}>

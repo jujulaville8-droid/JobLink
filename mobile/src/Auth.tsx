@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { api, db } from './client'
+import { hydrateJobState } from './jobState'
 type Account = { role: string; is_banned: boolean; email_verified: boolean }
 type State = { session: Session | null; account: Account | null; loading: boolean; error: string; refresh: () => Promise<void> }
 const Context = createContext<State>({ session: null, account: null, loading: true, error: '', refresh: async () => {} })
@@ -28,6 +29,8 @@ export function Auth({ children }: { children: ReactNode }) {
     const { data: { subscription } } = db.auth.onAuthStateChange((_event, next) => { if (active) { generation.current++; setSession(next) } })
     return () => { active = false; subscription.unsubscribe() }
   }, [])
+  // Saved and applied ids follow the session: cleared the moment it ends or changes user, reloaded for the new user
+  useEffect(() => { void hydrateJobState(session?.user.id).catch(() => {}) }, [session?.user.id])
   useEffect(() => {
     let active = true
     setAccount(null)

@@ -35,10 +35,12 @@ export const jobStateKey = (ids: ReadonlySet<string>) => [...ids].sort().join(',
 let generation = 0
 export async function hydrateJobState(userId: string | undefined) {
   const version = ++generation
-  if (!userId) { owner = ''; emit({ saved: new Set(), applied: new Set() }); return }
-  if (owner !== userId) { owner = userId; emit({ saved: new Set(), applied: new Set() }) }
-  const { data: profile } = await db.from('seeker_profiles').select('id').eq('user_id', userId).maybeSingle()
+  if (!userId) { owner = ''; setFirstName(''); emit({ saved: new Set(), applied: new Set() }); return }
+  if (owner !== userId) { owner = userId; setFirstName(''); emit({ saved: new Set(), applied: new Set() }) }
+  // The same profile lookup also yields the first name for Home's greeting, so the greeting costs no extra request
+  const { data: profile } = await db.from('seeker_profiles').select('id,first_name').eq('user_id', userId).maybeSingle()
   if (!profile || version !== generation) return
+  markFirstName(profile.first_name, userId)
   const [saved, applied] = await Promise.all([
     db.from('saved_jobs').select('job_id').eq('seeker_id', profile.id).limit(1000),
     db.from('applications').select('job_id').eq('seeker_id', profile.id).limit(1000),
@@ -49,6 +51,18 @@ export async function hydrateJobState(userId: string | undefined) {
     saved: new Set([...state.saved, ...(saved.data as { job_id: string }[]).map(r => r.job_id)]),
     applied: new Set([...state.applied, ...(applied.data as { job_id: string }[]).map(r => r.job_id)]),
   })
+}
+
+// Signed-in seeker's first name (empty when signed out or not set). Filled by hydrateJobState's profile lookup and
+// kept current by the Account screen's own profile load and save; scoped to the same owner as the saved/applied ids.
+let firstName = ''
+const nameListeners = new Set<() => void>()
+function setFirstName(next: string) { if (next === firstName) return; firstName = next; nameListeners.forEach(l => l()) }
+const subscribeName = (l: () => void) => { nameListeners.add(l); return () => { nameListeners.delete(l) } }
+export const useFirstName = () => useSyncExternalStore(subscribeName, () => firstName)
+export function markFirstName(name: string | null | undefined, forUser: string) {
+  if (forUser !== owner) return
+  setFirstName((name ?? '').trim())
 }
 
 // One-shot hand-off from Home to the Find jobs tab: focus its search field, open a job's detail in its stack,

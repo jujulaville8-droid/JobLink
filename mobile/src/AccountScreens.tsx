@@ -5,7 +5,7 @@ import { api, db, SITE } from './client'
 import { useAccount } from './Auth'
 import { fields, type Job } from './jobs'
 import { JobCard } from './JobScreens'
-import { getJobState, jobStateKey, useJobState } from './jobState'
+import { getJobState, jobStateKey, markFirstName, useJobState } from './jobState'
 import { useReconnectRetry } from './connectivity'
 import { Button, C, Empty, Field, s, SkeletonCard, SPACE, useSkeletonGate } from './ui'
 
@@ -112,7 +112,7 @@ export function AccountScreen() {
       } else {
         const result = await db.from('seeker_profiles').select('id,first_name,last_name,phone,location,bio,skills,experience_years,education,cv_url').eq('user_id', session.user.id).maybeSingle()
         if (result.error) throw new Error('Could not load your profile. Reopen Account to try again.')
-        if (active) { setProfile(result.data ? { ...blank, ...result.data } : blank); setProfileReady(true) }
+        if (active) { setProfile(result.data ? { ...blank, ...result.data } : blank); setProfileReady(true); markFirstName(result.data?.first_name, session.user.id) }
       }
     })().catch(e => { if (active) setError(e.message) })
     return () => { active = false }
@@ -131,6 +131,7 @@ export function AccountScreen() {
     setBusy(true); setError('')
     try {
       const result = await api<{ profile_id: string }>('profile', { ...profile, profile_id: profile.id, first_name: profile.first_name.trim(), last_name: profile.last_name.trim() })
+      if (session) markFirstName(profile.first_name, session.user.id)
       setProfile(p => ({ ...p, id: result.profile_id })); Alert.alert('Profile saved', 'Your updated profile is available on JobLinks and ready for applications.')
     } catch (e) { setError((e as Error).message) }
     finally { setBusy(false) }
