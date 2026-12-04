@@ -9,7 +9,7 @@ import Animated from 'react-native-reanimated'
 import { getJobCategories, getJobCounts, getLatestJobs, type CategoryCount, type Job } from './jobs'
 import { requestJobsIntent, useJobState } from './jobState'
 import { useIsOffline, useReconnectRetry } from './connectivity'
-import { bone, Button, C, F, G, glassShadow, Icon, ICON, PressableScale, RADIUS, s, SIZE, SkeletonCard, SPACE, TYPE, usePulse } from './ui'
+import { bone, Button, C, F, G, glassShadow, hitSlopFor, Icon, ICON, LINK_HEIGHT, PressableScale, RADIUS, s, SIZE, SkeletonCard, SPACE, TYPE, usePulse } from './ui'
 
 export type HomeTarget = 'jobs' | 'saved' | 'applications' | 'account'
 type IconName = ComponentProps<typeof Ionicons>['name']
@@ -76,7 +76,7 @@ function StatCard({ label, icon, tint, color, value, onPress }: { label: string;
 function SectionHeader({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
   return <View style={[s.row, s.section, { justifyContent: 'space-between' }]}>
     <Text accessibilityRole="header" style={s.h2}>{title}</Text>
-    {action && onAction && <Pressable accessibilityRole="link" onPress={onAction} hitSlop={10} style={[s.row, { gap: SPACE.xs }]}>
+    {action && onAction && <Pressable accessibilityRole="link" onPress={onAction} hitSlop={hitSlopFor(LINK_HEIGHT)} style={[s.row, { gap: SPACE.xs }]}>
       <Text style={[s.link, { fontSize: TYPE.label.fontSize }]}>{action}</Text><Icon name="arrow-forward" size={ICON.sm} />
     </Pressable>}
   </View>

@@ -9,7 +9,7 @@ import { clean, getJobs, jobType, salary, types, type Job } from './jobs'
 import { getJobState, hydrateJobState, markApplied, markSaved, useJobState } from './jobState'
 import { useReconnectRetry } from './connectivity'
 import { FilterSheet, type JobFilters } from './FilterSheet'
-import { Button, C, CompanyLogo, Empty, F, Field, G, Icon, ICON, PressableScale, s, SIZE, SkeletonCard, SPACE, TYPE, useSkeletonGate, Wash } from './ui'
+import { Button, C, CompanyLogo, Empty, F, Field, G, hitSlopFor, Icon, ICON, LINK_HEIGHT, PressableScale, s, SIZE, SkeletonCard, SPACE, TYPE, useSkeletonGate, Wash } from './ui'
 
 export const JobCard = memo(function JobCard({ job, open, status }: { job: Job; open: (job: Job) => void; status?: string }) {
   const onPress = useCallback(() => open(job), [open, job])
@@ -129,7 +129,7 @@ export function JobsScreen({ open, searchRef, categoryRequest, active = true }: 
         {!!type && <FilterChip label={`Job type: ${types[type] || type}`} onRemove={() => setType('')} />}
       </View>}
       <View style={[s.row, { justifyContent: 'space-between', minHeight: 20 }]}>{firstLoad || skeleton ? <View /> : <Text style={s.label}>{busy ? 'Finding opportunities…' : `${count} ${count === 1 ? 'opportunity' : 'opportunities'}`}</Text>}
-        {filtered && <Pressable accessibilityRole="button" onPress={clearFilters}><Text style={s.link}>Clear filters</Text></Pressable>}</View>
+        {filtered && <Pressable accessibilityRole="button" onPress={clearFilters} hitSlop={hitSlopFor(LINK_HEIGHT)}><Text style={s.link}>Clear filters</Text></Pressable>}</View>
       {!!error && <><Text accessibilityRole="alert" style={s.error}>{error}</Text><Button secondary title="Try again" onPress={() => load()} /></>}
     </View>}
     ListEmptyComponent={skeleton ? skeletons : !firstLoad && !error ? empty : null}
@@ -217,8 +217,9 @@ function JobDetailBody({ job, initialSaved, close, signIn, onChanged, closeIcon,
   const meta = [clean(job.location), jobType(job)].filter(Boolean).join(' · '), pay = salary(job)
   return <>
     <View style={[s.row, { paddingHorizontal: SPACE.gutter, paddingVertical: SPACE.xl, justifyContent: 'space-between' }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Close job details" onPress={close} style={{ padding: 8 }}><Icon name={closeIcon} /></Pressable><Text style={s.label}>Opportunity</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel="Share job" style={{ padding: 8 }} onPress={() => Share.share({ message: `${job.title} at ${company || 'JobLinks'}, ${SITE}/jobs/${job.id}`, url: `${SITE}/jobs/${job.id}` }).catch(() => setError('Could not open sharing.'))}><Icon name="share-outline" /></Pressable>
+      {/* 8pt padding around a 22pt icon draws 38pt; the slop takes the hit area to 44pt */}
+      <Pressable accessibilityRole="button" accessibilityLabel="Close job details" onPress={close} hitSlop={hitSlopFor(SPACE.sm * 2 + ICON.lg)} style={{ padding: SPACE.sm }}><Icon name={closeIcon} /></Pressable><Text style={s.label}>Opportunity</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Share job" hitSlop={hitSlopFor(SPACE.sm * 2 + ICON.lg)} style={{ padding: SPACE.sm }} onPress={() => Share.share({ message: `${job.title} at ${company || 'JobLinks'}, ${SITE}/jobs/${job.id}`, url: `${SITE}/jobs/${job.id}` }).catch(() => setError('Could not open sharing.'))}><Icon name="share-outline" /></Pressable>
     </View>
     <ScrollView style={{ flex: 1 }} contentContainerStyle={[s.content, canApply && { paddingBottom: SPACE.huge + APPLY_BAR_SPACE }]} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       {!!company && <Text style={s.eyebrow}>{company}</Text>}{!!title && <Text style={s.h1}>{title}</Text>}

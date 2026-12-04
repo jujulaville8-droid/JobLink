@@ -9,7 +9,8 @@ export const C = {
   teal: '#0D7377', light: '#14919B', dark: '#095355', wash: '#E6F4F5',
   amber: '#E8973E', warmHover: '#D4821F', coral: '#E76F51', coralLight: '#F4A261',
   bg: '#FAF8F5', bgAlt: '#F5F0EA', bgDark: '#0A2E2F',
-  ink: '#1A1A1A', muted: '#62626C', faint: '#666670', line: '#E8E3DB', white: '#FFFFFF', red: '#A32A2A',
+  // muted darkened from #62626C so meta and secondary text clear 4.5:1 even on the bare wash pools (#F6D7B0 / #BFE3E0)
+  ink: '#1A1A1A', muted: '#60606A', faint: '#666670', line: '#E8E3DB', white: '#FFFFFF', red: '#A32A2A',
 }
 // Family names exported by @expo-google-fonts/fraunces and @expo-google-fonts/inter
 export const F = {
@@ -74,15 +75,24 @@ export const MOTION = {
   // damping 26 / stiffness 380 is slightly under-damped on its own; clamping removes the overshoot
   spring: { damping: 26, stiffness: 380, mass: 1, overshootClamping: true },
 } as const
-// Shared press feedback: quick scale down on the move curve, spring back with the no-bounce spring
+// Shared press feedback: quick scale down on the move curve, spring back with the no-bounce spring.
+// Under Reduce Motion there is no scale at all; the pressed styles (background / opacity) carry the feedback.
 const pressIn = { duration: 80, easing: MOTION.move }
+// Pads a small inline control's hit area to the 44pt minimum without changing its drawn size
+// Inline text links render about 17pt tall (14pt Inter, no fixed line height), so hitSlopFor(LINK_HEIGHT) gives 14pt all round
+export const LINK_HEIGHT = 17
+export const hitSlopFor = (height: number, width = height) => {
+  const v = Math.max(0, Math.ceil((44 - height) / 2)), h = Math.max(0, Math.ceil((44 - width) / 2))
+  return { top: v, bottom: v, left: h, right: h }
+}
 export function PressableScale({ containerStyle, onPressIn, onPressOut, ...props }: PressableProps & { containerStyle?: StyleProp<ViewStyle> }) {
+  const reduced = useReducedMotion()
   const scale = useSharedValue(1)
   const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }))
   return <Animated.View style={[containerStyle, animated]}>
     <Pressable {...props}
-      onPressIn={e => { scale.value = withTiming(0.97, pressIn); onPressIn?.(e) }}
-      onPressOut={e => { scale.value = withSpring(1, MOTION.spring); onPressOut?.(e) }} />
+      onPressIn={e => { if (!reduced) scale.value = withTiming(0.97, pressIn); onPressIn?.(e) }}
+      onPressOut={e => { scale.value = reduced ? 1 : withSpring(1, MOTION.spring); onPressOut?.(e) }} />
   </Animated.View>
 }
 export function Button({ title, onPress, secondary, busy, disabled, icon }: { title: string; onPress: () => void; secondary?: boolean; busy?: boolean; disabled?: boolean; icon?: ComponentProps<typeof Ionicons>['name'] }) {

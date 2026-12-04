@@ -13,9 +13,9 @@ const Stack = createNativeStackNavigator<JobsStackParams>()
 const theme: Theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: 'transparent', primary: C.teal } }
 const detailParams = (job: Job) => ({ job, saved: getJobState().saved.has(job.id) })
 
-function JobsList({ navigation, searchRef, categoryRequest }: { navigation: NativeStackNavigationProp<JobsStackParams, 'JobsList'>; searchRef: RefObject<TextInput | null>; categoryRequest: CategoryRequest | null }) {
+function JobsList({ navigation, searchRef, categoryRequest, active }: { navigation: NativeStackNavigationProp<JobsStackParams, 'JobsList'>; searchRef: RefObject<TextInput | null>; categoryRequest: CategoryRequest | null; active: boolean }) {
   const open = useCallback((job: Job) => navigation.push('JobDetail', detailParams(job)), [navigation])
-  return <JobsScreen open={open} searchRef={searchRef} categoryRequest={categoryRequest} />
+  return <JobsScreen open={open} searchRef={searchRef} categoryRequest={categoryRequest} active={active} />
 }
 
 // Find jobs tab: its own independent navigation tree, so the custom tab shell around it is untouched.
@@ -52,7 +52,7 @@ export function JobsStack({ active, signIn, onChanged }: { active: boolean; sign
   return <NavigationIndependentTree><NavigationContainer ref={nav} theme={theme} onReady={consume}>
     <Stack.Navigator screenOptions={{ headerShown: false, gestureEnabled: true, fullScreenGestureEnabled: true }}>
       <Stack.Screen name="JobsList" options={{ contentStyle: { backgroundColor: 'transparent' } }}>
-        {({ navigation }) => <JobsList navigation={navigation} searchRef={searchRef} categoryRequest={categoryRequest} />}
+        {({ navigation }) => <JobsList navigation={navigation} searchRef={searchRef} categoryRequest={categoryRequest} active={active} />}
       </Stack.Screen>
       <Stack.Screen name="JobDetail" options={{ contentStyle: { backgroundColor: C.bg } }}>
         {({ navigation, route }) => <JobDetailScreen job={route.params.job} initialSaved={route.params.saved}

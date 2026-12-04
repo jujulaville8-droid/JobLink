@@ -3,7 +3,7 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, useW
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { countJobs, getJobCategories, types } from './jobs'
-import { Button, C, G, Icon, MOTION, RADIUS, s, SIZE, SPACE, TYPE } from './ui'
+import { Button, C, G, hitSlopFor, Icon, LINK_HEIGHT, MOTION, RADIUS, s, SIZE, SPACE, TYPE } from './ui'
 
 export type JobFilters = { type: string; category: string }
 const COUNT_DEBOUNCE = 250
@@ -100,7 +100,7 @@ export function FilterSheet({ visible, applied, query, appliedCount, onApply, on
           {[['', 'All jobs'], ...Object.entries(types)].map(([value, label]) =>
             <Option key={value} label={label} selected={draft.type === value} onPress={() => setDraft(d => ({ ...d, type: value }))} />)}
         </View>
-        <Pressable accessibilityRole="button" accessibilityState={{ disabled: isDefault }} disabled={isDefault} hitSlop={8}
+        <Pressable accessibilityRole="button" accessibilityState={{ disabled: isDefault }} disabled={isDefault} hitSlop={hitSlopFor(LINK_HEIGHT)}
           onPress={() => setDraft({ type: '', category: '' })} style={{ alignSelf: 'flex-start', marginTop: SPACE.sm, opacity: isDefault ? 0.45 : 1 }}>
           <Text style={s.link}>Reset</Text>
         </Pressable>
@@ -113,7 +113,8 @@ export function FilterSheet({ visible, applied, query, appliedCount, onApply, on
 }
 
 function Option({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
-  return <Pressable accessibilityRole="radio" accessibilityState={{ checked: selected }} onPress={onPress}
+  // Drawn at 40pt (SIZE.chip); the slop reaches 44pt and stays inside the 8pt gap between wrapped rows
+  return <Pressable accessibilityRole="radio" accessibilityState={{ checked: selected }} onPress={onPress} hitSlop={hitSlopFor(SIZE.chip, 44)}
     style={[s.pill, styles.option, selected && s.pillActive]}>
     <Text style={[s.pillText, TYPE.label, selected && { color: C.white }]}>{label}</Text>
   </Pressable>
