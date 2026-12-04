@@ -8,6 +8,7 @@ import { JobCard } from './JobScreens'
 import Animated from 'react-native-reanimated'
 import { getJobCategories, getJobCounts, getLatestJobs, type CategoryCount, type Job } from './jobs'
 import { requestJobsIntent, useJobState } from './jobState'
+import { useIsOffline, useReconnectRetry } from './connectivity'
 import { Button, C, F, G, glassShadow, Icon, PressableScale, s, SkeletonCard, usePulse } from './ui'
 
 export type HomeTarget = 'jobs' | 'saved' | 'applications' | 'account'
@@ -147,12 +148,15 @@ export function HomeScreen({ active, go }: { active: boolean; go: (tab: HomeTarg
   const [pulling, setPulling] = useState(false)
   const loadedAt = useRef(0)
   const generation = useRef(0)
+  const failed = useRef(false) // any section of the last load failed (counts, latest or categories)
+  const isOffline = useIsOffline()
   const load = useCallback(async () => {
     const version = ++generation.current
     setError('')
     loadedAt.current = Date.now()
     const [countResult, latestResult, categoryResult] = await Promise.allSettled([getJobCounts(), getLatestJobs(5), getJobCategories()])
     if (version !== generation.current) return
+    failed.current = [countResult, latestResult, categoryResult].some(r => r.status === 'rejected')
     // Counts failing just leaves the quiet dash; the latest list shows a retry
     if (countResult.status === 'fulfilled') setCounts(countResult.value)
     // Categories failing hides the section quietly (an empty list renders nothing); a failed refresh keeps what is shown
@@ -168,6 +172,8 @@ export function HomeScreen({ active, go }: { active: boolean; go: (tab: HomeTarg
     setDate(today())
     if (Date.now() - loadedAt.current > STALE_MS) void load()
   }, [active, load])
+  // Back online: reload once if any section failed, nothing has loaded yet, or the data has gone stale
+  useReconnectRetry(active, () => failed.current || latest === null || Date.now() - loadedAt.current > STALE_MS, () => { void load() })
 
   const findJobs = useCallback(() => go('jobs'), [go])
   const search = useCallback(() => { requestJobsIntent({ kind: 'search' }); go('jobs') }, [go])
@@ -199,10 +205,11 @@ export function HomeScreen({ active, go }: { active: boolean; go: (tab: HomeTarg
       <CategoryGrid items={categories} onPick={pickCategory} />
     </>}
 
-    <SectionHeader title="Latest jobs" action="See all jobs" onAction={allJobs} />
+    {/* Offline with nothing loaded: the section steps aside quietly (like Categories) and returns on reconnect */}
+    {!(isOffline && !!error && latest === null) && <SectionHeader title="Latest jobs" action="See all jobs" onAction={allJobs} />}
     {/* Rendered straight into this ScrollView (no nested list) so the page scrolls as one */}
     {latest === null && !error && <View style={{ gap: 14 }}>{[0, 1, 2].map(i => <SkeletonCard key={i} />)}</View>}
-    {!!error && latest === null && <><Text accessibilityRole="alert" style={s.error}>{error}</Text><Button secondary title="Try again" onPress={() => { void load() }} /></>}
+    {!!error && latest === null && !isOffline && <><Text accessibilityRole="alert" style={s.error}>{error}</Text><Button secondary title="Try again" onPress={() => { void load() }} /></>}
     {latest !== null && !latest.length && <Text style={s.body}>New opportunities will appear here as employers post them.</Text>}
     {latest?.map(job => <JobCard key={job.id} job={job} open={open} status={jobState.applied.has(job.id) ? 'Applied' : undefined} />)}
 

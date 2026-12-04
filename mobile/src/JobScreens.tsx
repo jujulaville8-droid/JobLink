@@ -7,6 +7,7 @@ import { api, db, SITE } from './client'
 import { useAccount } from './Auth'
 import { getJobs, salary, types, type Job } from './jobs'
 import { getJobState, hydrateJobState, markApplied, markSaved, useJobState } from './jobState'
+import { useReconnectRetry } from './connectivity'
 import { Button, C, CompanyLogo, Empty, Field, G, Icon, PressableScale, s, SkeletonCard, Wash } from './ui'
 
 export const JobCard = memo(function JobCard({ job, open, status }: { job: Job; open: (job: Job) => void; status?: string }) {
@@ -31,7 +32,7 @@ const SEARCH_DEBOUNCE = 250
 // A category picked on Home (empty category = "All jobs", a full filter reset). `id` changes on every tap so each request is applied once.
 export type CategoryRequest = { id: number; category: string }
 
-export function JobsScreen({ open, searchRef, categoryRequest }: { open: (job: Job) => void; searchRef?: Ref<TextInput>; categoryRequest?: CategoryRequest | null }) {
+export function JobsScreen({ open, searchRef, categoryRequest, active = true }: { open: (job: Job) => void; searchRef?: Ref<TextInput>; categoryRequest?: CategoryRequest | null; active?: boolean }) {
   const { session } = useAccount()
   const jobState = useJobState()
   const [text, setText] = useState('')
@@ -79,6 +80,8 @@ export function JobsScreen({ open, searchRef, categoryRequest }: { open: (job: J
     return () => clearTimeout(timer)
   }, [text])
   const submit = () => setQuery(text.trim())
+  // Back online: rerun the first page once if the last load failed or nothing has loaded yet
+  useReconnectRetry(active, () => !!error || !jobs.length, () => { void load() })
   useEffect(() => { void hydrateJobState(session?.user.id).catch(() => {}) }, [session?.user.id])
   const renderItem = useCallback<ListRenderItem<Job>>(({ item }) => <JobCard job={item} open={open} status={jobState.applied.has(item.id) ? 'Applied' : undefined} />, [open, jobState.applied])
   // First load (nothing to show yet): skeleton cards instead of spinner + status text. Refreshes keep the list on screen.

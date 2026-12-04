@@ -12,6 +12,7 @@ import { JobDetail } from './src/JobScreens'
 import { JobsStack } from './src/JobsStack'
 import { HomeScreen } from './src/HomeScreen'
 import { AccountScreen, LibraryScreen } from './src/AccountScreens'
+import { OfflineBanner } from './src/connectivity'
 import { C, Empty, F, G, glassShadow, Icon, s, Wash } from './src/ui'
 import type { Job } from './src/jobs'
 
@@ -40,13 +41,14 @@ function Shell() {
       <Text style={{ fontFamily: F.headingBold, color: C.teal, fontSize: 22, letterSpacing: -.3 }}>JobLinks</Text>
       <View style={{ flex: 1 }} /><Text style={{ fontFamily: F.medium, fontSize: 10, letterSpacing: 1.5, color: C.muted }}>ANTIGUA & BARBUDA</Text>
     </View>
+    <OfflineBanner />
     <View style={{ flex: 1 }}>
       {!configured ? <Empty full title="Connect your JobLinks app" body="Add the public Supabase URL and publishable key to the app environment. Never use a service-role key." />
         : tabs.map(({ id }) => visited.has(id) && <View key={id} style={{ flex: 1, display: tab === id ? 'flex' : 'none' }}>
           {id === 'home' ? <HomeScreen active={tab === 'home'} go={setTab} />
             : id === 'jobs' ? <JobsStack active={tab === 'jobs'} signIn={signIn} onChanged={onChanged} />
             : id === 'account' ? <AccountScreen />
-            : <LibraryScreen mode={id} open={setJob} signIn={signIn} revision={revision} browseJobs={() => setTab('jobs')} />}
+            : <LibraryScreen mode={id} active={tab === id} open={setJob} signIn={signIn} revision={revision} browseJobs={() => setTab('jobs')} />}
         </View>)}
     </View>
     <View accessibilityRole="tablist" style={{ flexDirection: 'row', marginHorizontal: 14, marginBottom: 10, padding: 6, borderRadius: 22, backgroundColor: G.dock, borderWidth: 1, borderColor: G.ring, borderTopColor: G.edge, ...glassShadow }}>

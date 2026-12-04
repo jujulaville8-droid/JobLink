@@ -5,6 +5,7 @@ import { api, db, SITE } from './client'
 import { useAccount } from './Auth'
 import { fields, type Job } from './jobs'
 import { JobCard } from './JobScreens'
+import { useReconnectRetry } from './connectivity'
 import { Button, C, Empty, Field, s, SkeletonBlock } from './ui'
 
 const validEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())
@@ -12,7 +13,7 @@ export async function website(path: string) {
   try { await WebBrowser.openBrowserAsync(`${SITE}${path}`, { toolbarColor: C.bg, controlsColor: C.teal }) }
   catch { Alert.alert('Could not open the website', 'Please try again.') }
 }
-export function LibraryScreen({ mode, open, signIn, revision, browseJobs }: { mode: 'saved' | 'applications'; open: (job: Job) => void; signIn: () => void; revision: number; browseJobs?: () => void }) {
+export function LibraryScreen({ mode, active = true, open, signIn, revision, browseJobs }: { mode: 'saved' | 'applications'; active?: boolean; open: (job: Job) => void; signIn: () => void; revision: number; browseJobs?: () => void }) {
   const { session, account } = useAccount()
   const [items, setItems] = useState<{ id: string; job: Job; status?: string }[]>([])
   const [busy, setBusy] = useState(false)
@@ -42,6 +43,8 @@ export function LibraryScreen({ mode, open, signIn, revision, browseJobs }: { mo
     })()
     return () => { active = false }
   }, [mode, session?.user.id, account?.role, revision, reload])
+  // Back online: refetch once if the last load failed or nothing has loaded yet (signed-in seekers only)
+  useReconnectRetry(active, () => !!session && account?.role === 'seeker' && (!!error || !items.length), () => setReload(x => x + 1))
   const title = mode === 'saved' ? 'Your shortlist.' : 'Your next steps.'
   if (!session) return <Empty full title={title} body="Sign in with your JobLinks account to keep your hiring journey in one place."><Button title="Sign in" onPress={signIn} /></Empty>
   if (account?.role === 'employer') return <Empty full title="Your employer workspace" body="Review your vacancies and manage hiring from the Account tab." />
