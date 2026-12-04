@@ -73,6 +73,67 @@ export function jobType(job: Job) {
   const type = clean(job.job_type)
   return clean(types[type]) || type
 }
+// Detail pill: relative posted label from created_at, by local calendar day. Weeks from 14 days (rounded down),
+// the plain date beyond 8 weeks ('Posted 4 Nov', with the year when it is not this year). '' when the date is unusable.
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+export function postedLabel(createdAt?: string | null, now = new Date()) {
+  const date = new Date(clean(createdAt))
+  if (!clean(createdAt) || Number.isNaN(date.getTime())) return ''
+  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  const days = Math.max(0, Math.round((day(now) - day(date)) / 86_400_000))
+  if (days === 0) return 'Posted today'
+  if (days === 1) return 'Posted yesterday'
+  if (days < 14) return `Posted ${days} days ago`
+  if (days <= 56) return `Posted ${Math.floor(days / 7)} weeks ago`
+  const year = date.getFullYear() === now.getFullYear() ? '' : ` ${date.getFullYear()}`
+  return `Posted ${date.getDate()} ${MONTHS[date.getMonth()]}${year}`
+}
+
+// Description sections. A heading is a short line (6 words or fewer, no sentence punctuation) built from a recognised
+// heading phrase, optionally with qualifiers ('Key responsibilities', 'Minimum requirements', 'Skills and experience').
+// It must stand on its own line, and may end in a colon or be wrapped in markdown (#, **).
+// Anything else is body text, so free text descriptions with no recognised heading parse to null and render as before.
+export type DescriptionSection = { title: string; body: string }
+export type DescriptionParts = { intro: string; sections: DescriptionSection[] }
+const HEADING_CORE = String.raw`(?:qualifications?|requirements?|responsibilities|responsibility|duties|skills|experience|benefits|perks|education|competencies|criteria|tasks|what (?:you(?:'|’)?ll|you will) (?:do|need|bring|get)|what we(?:'|’)?re looking for|what we are looking for|what we offer|who you are|who we are|about (?:the|this) (?:role|job|position)|about you|about us|about the company|(?:the )?role|role (?:overview|summary)|(?:job|position) (?:description|summary|overview)|how to apply)`
+const HEADING_QUALIFIER = String.raw`(?:key|main|core|minimum|required|preferred|essential|desirable|additional|general|other|your|our|job|daily|primary|basic)`
+const HEADING = new RegExp(String.raw`^(?:${HEADING_QUALIFIER}\s+)*${HEADING_CORE}(?:\s+(?:and|&)\s+(?:${HEADING_QUALIFIER}\s+)*${HEADING_CORE})?$`, 'i')
+// Strips markdown heading and bold markers around a line
+const unwrap = (line: string) => line.trim().replace(/^#{1,6}\s*/, '').replace(/^(\*\*|__)(.*)\1$/, '$2').replace(/^(\*\*|__)/, '').trim()
+function headingOf(line: string) {
+  // The whole line must be the heading: 'Experience: 2 years' inside a free text list stays body text
+  const head = unwrap(line).replace(/:\s*(\*\*|__)?$/, '').replace(/(\*\*|__)\s*:?$/, '').trim()
+  if (!head || head.length > 48 || head.split(/\s+/).length > 6 || /[.!?,;:]/.test(head) || !HEADING.test(head)) return null
+  return tabTitle(head)
+}
+// Keeps the listing's own words; only all-caps or all-lowercase headings are changed, to sentence case
+function tabTitle(head: string) {
+  const text = head.replace(/\s+/g, ' ')
+  if (text !== text.toUpperCase() && text !== text.toLowerCase()) return text
+  const lower = text.toLowerCase()
+  return lower.charAt(0).toUpperCase() + lower.slice(1)
+}
+const trimLines = (lines: string[]) => lines.join('\n').trim()
+export function parseDescription(description?: string | null): DescriptionParts | null {
+  const text = clean(description)
+  if (!text) return null
+  const intro: string[] = []
+  const sections: { title: string; lines: string[] }[] = []
+  let current: string[] = intro // following lines land in the most recently named section
+  for (const line of text.split(/\r?\n/)) {
+    const title = headingOf(line)
+    if (!title) { current.push(line); continue }
+    // Repeated headings (same words, any case) gather into one section, kept at its first position
+    const existing = sections.find(x => x.title.toLowerCase() === title.toLowerCase())
+    const section = existing ?? { title, lines: [] }
+    if (!existing) sections.push(section)
+    else if (section.lines.length) section.lines.push('')
+    current = section.lines
+  }
+  const filled = sections.map(x => ({ title: x.title, body: trimLines(x.lines) })).filter(x => x.body)
+  return filled.length ? { intro: trimLines(intro), sections: filled } : null
+}
+
 // '' when the salary is hidden by the employer or both bounds are empty: callers skip the salary row
 export function salary(job: Job) {
   if (!job.salary_visible || (!job.salary_min && !job.salary_max)) return ''

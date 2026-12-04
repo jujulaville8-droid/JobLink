@@ -1,15 +1,16 @@
-import { memo, useCallback, useEffect, useRef, useState, type Ref } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type Ref } from 'react'
+import Animated, { FadeIn } from 'react-native-reanimated'
 import { Alert, Modal, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View, type TextInput } from 'react-native'
 import { FlashList, type FlashListRef, type ListRenderItem } from '@shopify/flash-list'
 import * as Haptics from 'expo-haptics'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { api, db, SITE } from './client'
 import { useAccount } from './Auth'
-import { clean, getJobs, jobType, salary, types, type Job } from './jobs'
+import { clean, getJobs, jobType, parseDescription, postedLabel, salary, types, type DescriptionParts, type Job } from './jobs'
 import { markApplied, markSaved, useJobState } from './jobState'
 import { useReconnectRetry } from './connectivity'
 import { FilterSheet, type JobFilters } from './FilterSheet'
-import { Button, C, CompanyLogo, Empty, F, Field, G, glassShadow, hitSlopFor, Icon, ICON, LINK_HEIGHT, PressableScale, s, SIZE, SkeletonCard, SPACE, TYPE, useSkeletonGate, Wash } from './ui'
+import { Button, C, CompanyLogo, Empty, F, Field, G, glassShadow, hitSlopFor, Icon, ICON, LINK_HEIGHT, MOTION, PressableScale, s, SIZE, SkeletonCard, SPACE, TYPE, useSkeletonGate, Wash } from './ui'
 
 export const JobCard = memo(function JobCard({ job, open, status }: { job: Job; open: (job: Job) => void; status?: string }) {
   const onPress = useCallback(() => open(job), [open, job])
@@ -144,6 +145,35 @@ function FilterChip({ label, onRemove }: { label: string; onRemove: () => void }
     <Text style={[s.pillText, { color: C.white, flexShrink: 1 }]} numberOfLines={1}>{label}</Text><Icon name="close" color={C.white} size={ICON.sm} />
   </Pressable>
 }
+// Sectioned description: About (the intro, when there is one) plus one tab per listing heading. The bar scrolls
+// sideways when the labels outgrow the row; switching swaps the content with the standard enter fade, and onSwitch
+// gets this block's offset in the scroll content so the screen can return to the top of it.
+function DescriptionTabs({ parts, onSwitch }: { parts: DescriptionParts; onSwitch: (y: number) => void }) {
+  const tabs = useMemo(() => [...(parts.intro ? [{ title: 'About', body: parts.intro }] : []), ...parts.sections], [parts])
+  const [selected, setSelected] = useState(0)
+  const y = useRef(0)
+  const switched = useRef(false) // no fade on first render, only when the reader changes tab
+  const tab = tabs[Math.min(selected, tabs.length - 1)]
+  return <View style={{ gap: SPACE.stack }} onLayout={e => { y.current = e.nativeEvent.layout.y }}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="tablist"
+      style={{ marginHorizontal: -SPACE.gutter }} contentContainerStyle={{ paddingHorizontal: SPACE.gutter, gap: SPACE.sm }}>
+      {tabs.map((t, i) => {
+        const active = t === tab
+        return <Pressable key={i} accessibilityRole="tab" accessibilityState={{ selected: active }} hitSlop={hitSlopFor(TAB_HEIGHT, 44)}
+          onPress={() => { if (active) return; switched.current = true; setSelected(i); onSwitch(y.current) }}
+          style={({ pressed }) => [s.pill, s.chip, active && s.pillActive, { paddingVertical: SPACE.sm }, pressed && !active && { backgroundColor: C.wash }]}>
+          <Text style={[s.pillText, { fontFamily: F.semibold }, active && { color: C.white }]} numberOfLines={1}>{t.title}</Text>
+        </Pressable>
+      })}
+    </ScrollView>
+    <Animated.View key={tab.title} entering={switched.current ? FadeIn.duration(220).easing(MOTION.enter) : undefined}>
+      <Text selectable style={[s.body, { color: C.ink }]}>{tab.body}</Text>
+    </Animated.View>
+  </View>
+}
+// Tab pill height: 8pt padding either side of the 16pt caption line plus the 1pt chip border
+const TAB_HEIGHT = SPACE.sm * 2 + TYPE.caption.lineHeight + 2
+
 const styles = StyleSheet.create({
   filterButton: { flexDirection: 'row', gap: SPACE.sm },
   badge: { position: 'absolute', top: -6, right: -6, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: C.amber, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: C.white },
@@ -162,6 +192,8 @@ function JobDetailBody({ job, close, signIn, onChanged, closeIcon, bottomInset }
   const [letter, setLetter] = useState('')
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
+  const scrollRef = useRef<ScrollView>(null)
+  const scrollY = useRef(0)
   const saveTouched = useRef(false) // user toggled save before the status fetch returned: don't overwrite their choice
   const saving = useRef(false)
   const mounted = useRef(true)
@@ -214,18 +246,27 @@ function JobDetailBody({ job, close, signIn, onChanged, closeIcon, bottomInset }
   // Each row renders only when its trimmed value is non-empty; content's gap closes up around hidden rows.
   // Inline meta joins only the non-empty parts, so there is never a leading, trailing or doubled separator.
   const company = clean(job.company?.company_name), title = clean(job.title), description = clean(job.description)
-  const meta = [clean(job.location), jobType(job)].filter(Boolean).join(' · '), pay = salary(job)
+  // One pill per value that exists; these replace the old inline location · type line and the salary line
+  const pills = [jobType(job), clean(job.category), clean(job.location), salary(job), postedLabel(job.created_at)].filter(Boolean)
+  const parts = useMemo(() => parseDescription(job.description), [job.description])
   return <>
     <View style={[s.row, { paddingHorizontal: SPACE.gutter, paddingVertical: SPACE.xl, justifyContent: 'space-between' }]}>
       {/* 8pt padding around a 22pt icon draws 38pt; the slop takes the hit area to 44pt */}
       <Pressable accessibilityRole="button" accessibilityLabel="Close job details" onPress={close} hitSlop={hitSlopFor(SPACE.sm * 2 + ICON.lg)} style={{ padding: SPACE.sm }}><Icon name={closeIcon} /></Pressable><Text style={s.label}>Opportunity</Text>
       <Pressable accessibilityRole="button" accessibilityLabel="Share job" hitSlop={hitSlopFor(SPACE.sm * 2 + ICON.lg)} style={{ padding: SPACE.sm }} onPress={() => Share.share({ message: `${job.title} at ${company || 'JobLinks'}, ${SITE}/jobs/${job.id}`, url: `${SITE}/jobs/${job.id}` }).catch(() => setError('Could not open sharing.'))}><Icon name="share-outline" /></Pressable>
     </View>
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={[s.content, canApply && { paddingBottom: SPACE.huge + APPLY_BAR_SPACE }]} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+    <ScrollView ref={scrollRef} onScroll={e => { scrollY.current = e.nativeEvent.contentOffset.y }} scrollEventThrottle={32}
+      style={{ flex: 1 }} contentContainerStyle={[s.content, canApply && { paddingBottom: SPACE.huge + APPLY_BAR_SPACE }]} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       {!!company && <Text style={[s.eyebrow, s.onWash]}>{company}</Text>}{!!title && <Text style={s.h1}>{title}</Text>}
-      {!!meta && <Text style={s.body}>{meta}</Text>}{!!pay && <Text style={s.label}>{pay}</Text>}
+      {pills.length > 0 && <View style={[s.row, { flexWrap: 'wrap', gap: SPACE.sm }]}>
+        {pills.map((label, i) => <View key={i} style={[s.pill, s.chip]}><Text style={s.pillText}>{label}</Text></View>)}
+      </View>}
       <View style={{ height: 1, backgroundColor: C.line }} />
-      {!!description && <><Text style={[s.h2, s.section]}>About the role</Text><Text selectable style={[s.body, { color: C.ink }]}>{description}</Text></>}
+      {parts ? <DescriptionTabs parts={parts} onSwitch={tabsY => {
+        // Bring the top of the tab content back into view when the reader had scrolled past it
+        if (scrollY.current > tabsY) scrollRef.current?.scrollTo({ y: tabsY, animated: false })
+      }} />
+        : !!description && <><Text style={[s.h2, s.section]}>About the role</Text><Text selectable style={[s.body, { color: C.ink }]}>{description}</Text></>}
       {!!clean(job.expires_at) && <Text style={s.body}>Closing date: {new Date(job.expires_at!).toLocaleDateString(undefined, { timeZone: 'UTC' })}</Text>}
       {!canApply ? <Text style={s.body}>You’re signed in as an employer. Use a job-seeker account to apply.</Text> : <>
         {!applied && session && <Field label="Introduce yourself (optional)" multiline maxLength={5000} value={letter} onChangeText={setLetter} placeholder="Tell the employer why this role interests you." />}
