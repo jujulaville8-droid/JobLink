@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Alert, Linking, ScrollView, Text, View } from 'react-native'
 import * as WebBrowser from 'expo-web-browser'
 import { api, db, SITE } from './client'
 import { useAccount } from './Auth'
 import { fields, type Job } from './jobs'
 import { JobCard } from './JobScreens'
-import { Button, C, Empty, Field, s } from './ui'
+import { Button, C, Empty, Field, s, SkeletonBlock } from './ui'
 
 export async function website(path: string) {
   try { await WebBrowser.openBrowserAsync(`${SITE}${path}`, { toolbarColor: C.bg, controlsColor: C.teal }) }
@@ -17,10 +17,14 @@ export function LibraryScreen({ mode, open, signIn, revision }: { mode: 'saved' 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
+  const owner = useRef('')
   useEffect(() => {
     let active = true
-    setItems([]); setError('')
-    if (!session || account?.role !== 'seeker') return
+    // Only clear the list when the account changes; refreshes keep the current items visible
+    const key = `${mode}|${session?.user.id ?? ''}|${account?.role ?? ''}`
+    if (owner.current !== key) { owner.current = key; setItems([]) }
+    setError('')
+    if (!session || account?.role !== 'seeker') { setBusy(false); return }
     setBusy(true)
     void (async () => {
       try {
@@ -42,7 +46,7 @@ export function LibraryScreen({ mode, open, signIn, revision }: { mode: 'saved' 
   if (account?.role === 'employer') return <Empty full title="Your employer workspace" body="Review your vacancies and manage hiring from the Account tab." />
   return <ScrollView contentContainerStyle={s.content}><Text style={s.eyebrow}>{mode === 'saved' ? 'SAVED JOBS' : 'APPLICATIONS'}</Text><Text style={s.h1}>{title}</Text>
     <Text style={s.body}>{mode === 'saved' ? 'The opportunities you want to come back to.' : 'Track the latest status shared by each employer.'}</Text>
-    {busy && <ActivityIndicator color={C.teal} />}{!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
+    {busy && !items.length && <View style={{ gap: 20 }}>{[0, 1, 2].map(i => <SkeletonBlock key={i} height={150} />)}</View>}{!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
     {!busy && !error && !items.length && <Empty title={mode === 'saved' ? 'Start your shortlist' : 'Your first step starts here'} body={mode === 'saved' ? 'Save a job from its details screen and it will appear here.' : 'Apply for a role from Jobs. Complete your profile in Account first.'} />}
     {items.map(item => <JobCard key={item.id} job={item.job} open={open} status={item.status ? ({ applied: 'Applied', interview: 'Interview', rejected: 'Not selected', hold: 'On hold' }[item.status] || item.status) : undefined} />)}
     <Button secondary title="Refresh" busy={busy} onPress={() => setReload(x => x + 1)} />

@@ -1,7 +1,9 @@
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native'
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View, type PressableProps, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native'
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg'
 import { Ionicons } from '@expo/vector-icons'
-import type { ComponentProps, ReactNode } from 'react'
+import { Image } from 'expo-image'
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated'
+import { useEffect, useState, type ComponentProps, type ReactNode } from 'react'
 // Site design tokens (src/app/globals.css on main)
 export const C = {
   teal: '#0D7377', light: '#14919B', dark: '#095355', wash: '#E6F4F5',
@@ -45,11 +47,61 @@ export const shadow = { shadowColor: C.teal, shadowOpacity: .08, shadowOffset: {
 export function Icon({ name, color = C.teal, size = 22 }: { name: ComponentProps<typeof Ionicons>['name']; color?: string; size?: number }) {
   return <Ionicons name={name} color={color} size={size} />
 }
+// Shared press feedback: quick ease-out scale down, critically-damped spring back (no visible bounce)
+const pressIn = { duration: 80, easing: Easing.out(Easing.quad) }
+const pressOut = { dampingRatio: 0.9, duration: 260, overshootClamping: true }
+export function PressableScale({ containerStyle, onPressIn, onPressOut, ...props }: PressableProps & { containerStyle?: StyleProp<ViewStyle> }) {
+  const scale = useSharedValue(1)
+  const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }))
+  return <Animated.View style={[containerStyle, animated]}>
+    <Pressable {...props}
+      onPressIn={e => { scale.value = withTiming(0.97, pressIn); onPressIn?.(e) }}
+      onPressOut={e => { scale.value = withSpring(1, pressOut); onPressOut?.(e) }} />
+  </Animated.View>
+}
 export function Button({ title, onPress, secondary, busy, disabled }: { title: string; onPress: () => void; secondary?: boolean; busy?: boolean; disabled?: boolean }) {
-  return <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!disabled || !!busy }} disabled={busy || disabled} onPress={onPress}
+  return <PressableScale accessibilityRole="button" accessibilityState={{ disabled: !!disabled || !!busy }} disabled={busy || disabled} onPress={onPress}
     style={({ pressed }) => [s.button, secondary && s.secondary, (pressed || busy || disabled) && { opacity: .65 }]}>
     {busy ? <ActivityIndicator color={secondary ? C.teal : C.white} /> : <Text style={[s.buttonText, secondary && { color: C.teal }]}>{title}</Text>}
-  </Pressable>
+  </PressableScale>
+}
+function initials(name: string) {
+  const words = name.trim().split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w))
+  return (words.length > 1 ? words[0][0] + words[1][0] : (words[0] || '?').slice(0, 2)).toUpperCase()
+}
+// Company logo with disk/memory caching; initials tile when missing or broken.
+// failedUri (rather than a boolean) keeps the fallback correct when FlashList recycles the cell for another job.
+export function CompanyLogo({ name, uri }: { name: string; uri?: string | null }) {
+  const [failedUri, setFailedUri] = useState<string | null>(null)
+  if (uri && failedUri !== uri) return <Image source={{ uri }} recyclingKey={uri} cachePolicy="memory-disk" transition={150} contentFit="cover"
+    style={{ height: 44, width: 44, borderRadius: 12 }} onError={() => setFailedUri(uri)} accessibilityIgnoresInvertColors />
+  return <View style={{ height: 44, width: 44, borderRadius: 12, backgroundColor: C.wash, borderWidth: StyleSheet.hairlineWidth, borderColor: G.line, alignItems: 'center', justifyContent: 'center' }}>
+    <Text style={{ fontFamily: F.semibold, color: C.teal, fontSize: 15 }}>{initials(name)}</Text>
+  </View>
+}
+// Slow opacity pulse for loading placeholders (1.4s loop); static when the OS asks for reduced motion
+function usePulse() {
+  const reduced = useReducedMotion()
+  const opacity = useSharedValue(1)
+  useEffect(() => {
+    if (reduced) { opacity.value = 0.8; return }
+    opacity.value = withRepeat(withSequence(withTiming(0.55, { duration: 700, easing: Easing.inOut(Easing.quad) }), withTiming(1, { duration: 700, easing: Easing.inOut(Easing.quad) })), -1)
+  }, [reduced])
+  return useAnimatedStyle(() => ({ opacity: opacity.value }))
+}
+const bone = { backgroundColor: 'rgba(10,46,47,0.07)', borderRadius: 8 }
+export function SkeletonCard() {
+  const pulse = usePulse()
+  return <Animated.View accessible={false} importantForAccessibility="no-hide-descendants" style={[s.card, pulse]}>
+    <View style={s.row}><View style={[bone, { width: 44, height: 44, borderRadius: 12 }]} />
+      <View style={{ flex: 1, gap: 8 }}><View style={[bone, { width: '55%', height: 12 }]} /><View style={[bone, { width: '35%', height: 10 }]} /></View></View>
+    <View style={[bone, { width: '80%', height: 18 }]} />
+    <View style={s.row}><View style={[bone, { width: 76, height: 26, borderRadius: 30 }]} /><View style={[bone, { width: 56, height: 26, borderRadius: 30 }]} /></View>
+  </Animated.View>
+}
+export function SkeletonBlock({ height = 120 }: { height?: number }) {
+  const pulse = usePulse()
+  return <Animated.View accessible={false} importantForAccessibility="no-hide-descendants" style={[s.card, { height }, pulse]} />
 }
 export function Field({ label, ...props }: TextInputProps & { label: string }) {
   return <View style={{ gap: 8 }}><Text style={s.label}>{label}</Text><TextInput accessibilityLabel={label} placeholderTextColor={C.muted} {...props} style={[s.input, props.multiline && { minHeight: 120, textAlignVertical: 'top' }, props.style]} /></View>

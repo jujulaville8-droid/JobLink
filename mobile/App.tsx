@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useFonts } from 'expo-font'
 import { Fraunces_500Medium, Fraunces_600SemiBold, Fraunces_700Bold } from '@expo-google-fonts/fraunces'
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter'
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
+import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { Auth } from './src/Auth'
 import { configured } from './src/client'
 import { JobsScreen, JobDetail } from './src/JobScreens'
@@ -18,8 +19,13 @@ const tabs = [
   { id: 'applications', label: 'Applications', icon: 'paper-plane-outline' },
   { id: 'account', label: 'Account', icon: 'person-circle-outline' },
 ] as const
+type TabId = (typeof tabs)[number]['id']
 function Shell() {
-  const [tab, setTab] = useState<(typeof tabs)[number]['id']>('jobs')
+  const [tab, setTabState] = useState<TabId>('jobs')
+  // Tabs mount lazily on first visit, then stay mounted (hidden) so scroll, search and filters survive switching
+  const [visited, setVisited] = useState<ReadonlySet<TabId>>(() => new Set<TabId>(['jobs']))
+  const setTab = useCallback((id: TabId) => { setTabState(id); setVisited(v => v.has(id) ? v : new Set(v).add(id)) }, [])
+  const signIn = useCallback(() => setTab('account'), [setTab])
   const [job, setJob] = useState<Job | null>(null)
   const [revision, setRevision] = useState(0)
   return <View style={{ flex: 1, backgroundColor: C.bg }}><Wash />
@@ -32,9 +38,11 @@ function Shell() {
     </View>
     <View style={{ flex: 1 }}>
       {!configured ? <Empty full title="Connect your JobLinks app" body="Add the public Supabase URL and publishable key to the app environment. Never use a service-role key." />
-        : tab === 'jobs' ? <JobsScreen open={setJob} />
-        : tab === 'account' ? <AccountScreen />
-        : <LibraryScreen key={tab} mode={tab} open={setJob} signIn={() => setTab('account')} revision={revision} />}
+        : tabs.map(({ id }) => visited.has(id) && <View key={id} style={{ flex: 1, display: tab === id ? 'flex' : 'none' }}>
+          {id === 'jobs' ? <JobsScreen open={setJob} />
+            : id === 'account' ? <AccountScreen />
+            : <LibraryScreen mode={id} open={setJob} signIn={signIn} revision={revision} />}
+        </View>)}
     </View>
     <View accessibilityRole="tablist" style={{ flexDirection: 'row', marginHorizontal: 14, marginBottom: 10, padding: 6, borderRadius: 22, backgroundColor: G.dock, borderWidth: 1, borderColor: G.ring, borderTopColor: G.edge, ...glassShadow }}>
       {tabs.map(item => <Pressable key={item.id} accessibilityRole="tab" accessibilityState={{ selected: tab === item.id }} onPress={() => setTab(item.id)} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 5, minHeight: 48, paddingVertical: 6, borderRadius: 16, backgroundColor: tab === item.id ? G.active : 'transparent' }}>
@@ -42,11 +50,11 @@ function Shell() {
         {tab === item.id && <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: C.teal }} />}
       </Pressable>)}
     </View>
-    <JobDetail job={job} close={() => setJob(null)} signIn={() => setTab('account')} onChanged={() => setRevision(v => v + 1)} />
+    <JobDetail job={job} close={() => setJob(null)} signIn={signIn} onChanged={() => setRevision(v => v + 1)} />
   </SafeAreaView></View>
 }
 export default function App() {
   const [fontsLoaded] = useFonts({ Fraunces_500Medium, Fraunces_600SemiBold, Fraunces_700Bold, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold })
   if (!fontsLoaded) return null
-  return <SafeAreaProvider><Auth><Shell /></Auth></SafeAreaProvider>
+  return <GestureHandlerRootView style={{ flex: 1 }}><SafeAreaProvider><Auth><Shell /></Auth></SafeAreaProvider></GestureHandlerRootView>
 }
