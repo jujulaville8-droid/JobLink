@@ -167,21 +167,42 @@ function rankPopular(jobs: Job[]): Job[] {
   return ranked.length < POPULAR_MIN ? [] : ranked
 }
 
-const POPULAR_GAP = SPACE.md, POPULAR_PEEK = 24, POPULAR_LOGO = 56
+// Display only: many employers type titles in ALL CAPS. When at least 70% of the letters are uppercase, title-case it:
+// each word capitalised with the rest lowercase, short connectors lowercase unless first, and words of 2 letters or
+// fewer left as typed (so AC or IT survive). Normally cased titles come back unchanged; stored data never changes.
+const TITLE_CONNECTORS = new Set(['and', 'of', 'the', 'in', 'for', 'to', 'at', 'on', 'or', 'with'])
+function displayTitle(title: string): string {
+  const letters = title.match(/\p{L}/gu) ?? []
+  const upper = letters.filter(ch => ch !== ch.toLowerCase() && ch === ch.toUpperCase()).length
+  if (!letters.length || upper / letters.length < 0.7) return title
+  let first = true
+  return title.replace(/\S+/g, word => {
+    const bare = (word.match(/\p{L}/gu) ?? []).join('').toLowerCase()
+    if (!bare) return word
+    const isFirst = first
+    first = false
+    if (!isFirst && TITLE_CONNECTORS.has(bare)) return word.toLowerCase()
+    if (bare.length <= 2) return word
+    const lower = word.toLowerCase(), at = lower.search(/\p{L}/u)
+    return lower.slice(0, at) + lower.charAt(at).toUpperCase() + lower.slice(at + 1)
+  })
+}
+
+const POPULAR_GAP = SPACE.md, POPULAR_PEEK = 24, POPULAR_LOGO = 64
 // About 248 wide; on wider phones it grows a little (to 272) so the next card peeks by roughly 24pt rather than a third of a card
 const popularWidth = (screen: number) => Math.round(Math.max(248, Math.min(screen - SPACE.gutter - POPULAR_GAP - POPULAR_PEEK, 272)))
 
 function PopularCard({ job, width, filled, open }: { job: Job; width: number; filled: boolean; open: (job: Job) => void }) {
-  const company = clean(job.company?.company_name) || 'Employer', location = clean(job.location), title = clean(job.title), type = jobType(job)
+  const company = clean(job.company?.company_name) || 'Employer', location = clean(job.location), title = displayTitle(clean(job.title)), type = jobType(job)
   const ink = filled ? C.white : C.ink, soft = filled ? 'rgba(255,255,255,0.82)' : C.muted
-  return <PressableScale containerStyle={{ width }} accessibilityRole="button" accessibilityLabel={`View ${job.title} at ${company}`} onPress={() => open(job)}
+  return <PressableScale containerStyle={{ width, flexGrow: 1 }} accessibilityRole="button" accessibilityLabel={`View ${title || job.title} at ${company}`} onPress={() => open(job)}
     style={({ pressed }) => [filled ? styles.popularFilled : styles.glass, styles.popular, pressed && { backgroundColor: filled ? C.dark : C.wash }]}>
     {filled
       ? <View style={{ width: POPULAR_LOGO, height: POPULAR_LOGO, borderRadius: RADIUS.control, backgroundColor: C.white, overflow: 'hidden' }}><CompanyLogo name={company} uri={job.company?.logo_url} size={POPULAR_LOGO} /></View>
       : <CompanyLogo name={company} uri={job.company?.logo_url} size={POPULAR_LOGO} />}
     <View style={{ gap: SPACE.xs }}>
-      <Text style={{ fontFamily: F.semibold, ...TYPE.label, color: soft }} numberOfLines={1}>{company}</Text>
-      {!!title && <Text style={{ fontFamily: F.heading, fontSize: 17, lineHeight: 22, letterSpacing: -.2, color: ink }} numberOfLines={2}>{title}</Text>}
+      <Text style={[styles.popularEyebrow, { color: filled ? 'rgba(255,255,255,0.8)' : C.muted }]} numberOfLines={1}>{company}</Text>
+      {!!title && <Text style={{ fontFamily: F.heading, fontSize: 17, lineHeight: 21, letterSpacing: -.2, color: ink }} numberOfLines={3}>{title}</Text>}
     </View>
     {(!!type || !!location) && <View style={[s.row, { marginTop: 'auto', gap: SPACE.sm }]}>
       {!!type && <View style={[s.pill, filled && { backgroundColor: 'rgba(255,255,255,0.18)' }]}><Text style={[s.pillText, filled && { color: C.white }]}>{type}</Text></View>}
@@ -301,8 +322,10 @@ const styles = StyleSheet.create({
   // Half-width tiles (stats, categories): site card radius, compact tile padding
   tile: { borderRadius: RADIUS.card, padding: SPACE.tile, gap: SPACE.inner },
   categoryTile: { minHeight: 132 },
-  // Taller than the feed cards; the pill row sits at the bottom so every card lines up
-  popular: { minHeight: 228, borderRadius: RADIUS.card, padding: SPACE.card, gap: SPACE.inner },
+  // Taller than the feed cards, sized for a 3-line title; cards stretch to the tallest in the row and the pill row
+  // sits at the bottom, so every card stays the same height and lines up
+  popular: { flexGrow: 1, minHeight: 244, borderRadius: RADIUS.card, padding: SPACE.card, gap: SPACE.inner },
+  popularEyebrow: { fontFamily: F.semibold, ...TYPE.eyebrow, lineHeight: 14, letterSpacing: 1.2, textTransform: 'uppercase' },
   popularFilled: { backgroundColor: C.teal, borderWidth: 1, borderColor: C.teal, ...glassShadow },
   // Vertical padding keeps the iOS glass shadow from being clipped by the row; the negative margins give that space back to the page
   popularRow: { marginHorizontal: -SPACE.gutter, marginTop: -SPACE.sm, marginBottom: -SPACE.xxl },
