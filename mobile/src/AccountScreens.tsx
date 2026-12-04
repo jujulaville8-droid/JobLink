@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Alert, Linking, ScrollView, Text, View } from 'react-native'
+import { ActivityIndicator, Alert, Linking, ScrollView, Text, TextInput, View } from 'react-native'
 import * as WebBrowser from 'expo-web-browser'
 import { api, db, SITE } from './client'
 import { useAccount } from './Auth'
@@ -7,6 +7,7 @@ import { fields, type Job } from './jobs'
 import { JobCard } from './JobScreens'
 import { Button, C, Empty, Field, s, SkeletonBlock } from './ui'
 
+const validEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())
 export async function website(path: string) {
   try { await WebBrowser.openBrowserAsync(`${SITE}${path}`, { toolbarColor: C.bg, controlsColor: C.teal }) }
   catch { Alert.alert('Could not open the website', 'Please try again.') }
@@ -65,6 +66,14 @@ export function AccountScreen() {
   const [profile, setProfile] = useState<Profile>(blank)
   const [profileReady, setProfileReady] = useState(false)
   const [listings, setListings] = useState<{ id: string; title: string; status: string }[]>([])
+  const [emailError, setEmailError] = useState('')
+  const passwordRef = useRef<TextInput>(null)
+  const lastNameRef = useRef<TextInput>(null)
+  const phoneRef = useRef<TextInput>(null)
+  const locationRef = useRef<TextInput>(null)
+  const bioRef = useRef<TextInput>(null)
+  const canSignIn = !!email.trim() && !!password && !busy
+  const checkEmail = () => setEmailError(email.trim() && !validEmail(email) ? 'Enter a valid email address.' : '')
   useEffect(() => {
     let active = true
     setProfile(blank); setProfileReady(false); setListings([]); setError('')
@@ -86,6 +95,7 @@ export function AccountScreen() {
     return () => { active = false }
   }, [session?.user.id, account?.role])
   async function signIn() {
+    if (!validEmail(email)) { setEmailError('Enter a valid email address.'); return }
     setBusy(true); setError('')
     try {
       const { error } = await db.auth.signInWithPassword({ email: email.trim(), password })
@@ -109,9 +119,12 @@ export function AccountScreen() {
     {!!accountError && <><Text accessibilityRole="alert" style={s.error}>{accountError}</Text><Button secondary title="Check account again" onPress={() => refresh().catch(e => setError(e.message))} /></>}
     {!session ? <>
       <Text style={s.body}>Your existing JobLinks account works here too.</Text>
-      <Field label="Email address" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" />
-      <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" textContentType="password" onSubmitEditing={signIn} />
-      <Button title="Sign in" busy={busy} disabled={!email.trim() || !password} onPress={signIn} />
+      <Field label="Email address" value={email} error={emailError} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress"
+        onChangeText={v => { setEmail(v); if (emailError && validEmail(v)) setEmailError('') }} onBlur={checkEmail}
+        returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => passwordRef.current?.focus()} />
+      <Field ref={passwordRef} label="Password" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="current-password" textContentType="password"
+        returnKeyType="done" onSubmitEditing={() => { if (canSignIn) void signIn() }} />
+      <Button title="Sign in" busy={busy} disabled={!canSignIn} onPress={signIn} />
       <Button secondary title="Create an account on JobLinks" onPress={() => website('/signup')} />
       <Button secondary title="Forgot your password?" onPress={() => website('/forgot-password')} />
       <Text style={[s.body, { fontSize: 13 }]}>Account creation and password recovery open the secure JobLinks website. After verifying your email, return here to sign in.</Text>
@@ -125,11 +138,16 @@ export function AccountScreen() {
         <Text style={[s.body, { fontSize: 13 }]}>Hiring tools open on the website. You may need to sign in there separately.</Text>
       </> : profileReady ? <>
         <Text style={s.h2}>Your candidate profile</Text>
-        <Field label="First name" value={profile.first_name || ''} onChangeText={v => setProfile(p => ({ ...p, first_name: v }))} autoComplete="given-name" />
-        <Field label="Last name" value={profile.last_name || ''} onChangeText={v => setProfile(p => ({ ...p, last_name: v }))} autoComplete="family-name" />
-        <Field label="Phone" value={profile.phone || ''} onChangeText={v => setProfile(p => ({ ...p, phone: v }))} keyboardType="phone-pad" />
-        <Field label="Location" value={profile.location || ''} onChangeText={v => setProfile(p => ({ ...p, location: v }))} placeholder="St. John's, Antigua" />
-        <Field label="About you" value={profile.bio || ''} onChangeText={v => setProfile(p => ({ ...p, bio: v }))} multiline maxLength={2000} />
+        <Field label="First name" value={profile.first_name || ''} onChangeText={v => setProfile(p => ({ ...p, first_name: v }))} autoComplete="given-name" textContentType="givenName"
+          returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => lastNameRef.current?.focus()} />
+        <Field ref={lastNameRef} label="Last name" value={profile.last_name || ''} onChangeText={v => setProfile(p => ({ ...p, last_name: v }))} autoComplete="family-name" textContentType="familyName"
+          returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => phoneRef.current?.focus()} />
+        <Field ref={phoneRef} label="Phone" value={profile.phone || ''} onChangeText={v => setProfile(p => ({ ...p, phone: v }))} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber"
+          returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => locationRef.current?.focus()} />
+        <Field ref={locationRef} label="Location" value={profile.location || ''} onChangeText={v => setProfile(p => ({ ...p, location: v }))} placeholder="St. John's, Antigua"
+          returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => bioRef.current?.focus()} />
+        {/* Multiline: return inserts a new line, so the form is submitted with Save profile */}
+        <Field ref={bioRef} label="About you" value={profile.bio || ''} onChangeText={v => setProfile(p => ({ ...p, bio: v }))} multiline maxLength={2000} />
         <Button title="Save profile" busy={busy} disabled={!profile.first_name.trim() || !profile.last_name.trim()} onPress={saveProfile} />
         <Button secondary title="Manage your CV on the website" onPress={() => website('/profile')} />
       </> : !accountError && <ActivityIndicator color={C.teal} />}

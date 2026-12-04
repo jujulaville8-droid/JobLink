@@ -2,8 +2,8 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, Vi
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg'
 import { Ionicons } from '@expo/vector-icons'
 import { Image } from 'expo-image'
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated'
-import { useEffect, useState, type ComponentProps, type ReactNode } from 'react'
+import Animated, { Easing, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated'
+import { useEffect, useState, type ComponentProps, type ReactNode, type Ref } from 'react'
 // Site design tokens (src/app/globals.css on main)
 export const C = {
   teal: '#0D7377', light: '#14919B', dark: '#095355', wash: '#E6F4F5',
@@ -47,22 +47,32 @@ export const shadow = { shadowColor: C.teal, shadowOpacity: .08, shadowOffset: {
 export function Icon({ name, color = C.teal, size = 22 }: { name: ComponentProps<typeof Ionicons>['name']; color?: string; size?: number }) {
   return <Ionicons name={name} color={color} size={size} />
 }
-// Shared press feedback: quick ease-out scale down, critically-damped spring back (no visible bounce)
-const pressIn = { duration: 80, easing: Easing.out(Easing.quad) }
-const pressOut = { dampingRatio: 0.9, duration: 260, overshootClamping: true }
+// Motion tokens: decelerate curve for things entering, standard curve for things moving, one no-bounce spring
+export const MOTION = {
+  enter: Easing.bezier(0.05, 0.7, 0.1, 1),
+  move: Easing.bezier(0.2, 0, 0, 1),
+  // damping 26 / stiffness 380 is slightly under-damped on its own; clamping removes the overshoot
+  spring: { damping: 26, stiffness: 380, mass: 1, overshootClamping: true },
+} as const
+// Shared press feedback: quick scale down on the move curve, spring back with the no-bounce spring
+const pressIn = { duration: 80, easing: MOTION.move }
 export function PressableScale({ containerStyle, onPressIn, onPressOut, ...props }: PressableProps & { containerStyle?: StyleProp<ViewStyle> }) {
   const scale = useSharedValue(1)
   const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }))
   return <Animated.View style={[containerStyle, animated]}>
     <Pressable {...props}
       onPressIn={e => { scale.value = withTiming(0.97, pressIn); onPressIn?.(e) }}
-      onPressOut={e => { scale.value = withSpring(1, pressOut); onPressOut?.(e) }} />
+      onPressOut={e => { scale.value = withSpring(1, MOTION.spring); onPressOut?.(e) }} />
   </Animated.View>
 }
-export function Button({ title, onPress, secondary, busy, disabled }: { title: string; onPress: () => void; secondary?: boolean; busy?: boolean; disabled?: boolean }) {
+export function Button({ title, onPress, secondary, busy, disabled, icon }: { title: string; onPress: () => void; secondary?: boolean; busy?: boolean; disabled?: boolean; icon?: ComponentProps<typeof Ionicons>['name'] }) {
+  const color = secondary ? C.teal : C.white
   return <PressableScale accessibilityRole="button" accessibilityState={{ disabled: !!disabled || !!busy }} disabled={busy || disabled} onPress={onPress}
     style={({ pressed }) => [s.button, secondary && s.secondary, (pressed || busy || disabled) && { opacity: .65 }]}>
-    {busy ? <ActivityIndicator color={secondary ? C.teal : C.white} /> : <Text style={[s.buttonText, secondary && { color: C.teal }]}>{title}</Text>}
+    {busy ? <ActivityIndicator color={color} /> : <View style={[s.row, { gap: 8 }]}>
+      {icon && <Animated.View entering={FadeIn.duration(220).easing(MOTION.enter)}><Icon name={icon} color={color} size={20} /></Animated.View>}
+      <Text style={[s.buttonText, secondary && { color: C.teal }]}>{title}</Text>
+    </View>}
   </PressableScale>
 }
 function initials(name: string) {
@@ -103,8 +113,9 @@ export function SkeletonBlock({ height = 120 }: { height?: number }) {
   const pulse = usePulse()
   return <Animated.View accessible={false} importantForAccessibility="no-hide-descendants" style={[s.card, { height }, pulse]} />
 }
-export function Field({ label, ...props }: TextInputProps & { label: string }) {
-  return <View style={{ gap: 8 }}><Text style={s.label}>{label}</Text><TextInput accessibilityLabel={label} placeholderTextColor={C.muted} {...props} style={[s.input, props.multiline && { minHeight: 120, textAlignVertical: 'top' }, props.style]} /></View>
+export function Field({ label, error, ref, ...props }: TextInputProps & { label: string; error?: string; ref?: Ref<TextInput> }) {
+  return <View style={{ gap: 8 }}><Text style={s.label}>{label}</Text><TextInput ref={ref} accessibilityLabel={label} placeholderTextColor={C.muted} {...props} style={[s.input, props.multiline && { minHeight: 120, textAlignVertical: 'top' }, props.style]} />
+    {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}</View>
 }
 export function Empty({ title, body, children, full }: { title: string; body: string; children?: ReactNode; full?: boolean }) {
   const panel = <View style={[s.card, s.empty]}><Icon name="briefcase-outline" size={36} /><Text style={s.h2}>{title}</Text><Text style={[s.body, { textAlign: 'center' }]}>{body}</Text>{children}</View>

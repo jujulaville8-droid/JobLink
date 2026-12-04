@@ -8,7 +8,8 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { Auth } from './src/Auth'
 import { configured } from './src/client'
-import { JobsScreen, JobDetail } from './src/JobScreens'
+import { JobDetail } from './src/JobScreens'
+import { JobsStack } from './src/JobsStack'
 import { AccountScreen, LibraryScreen } from './src/AccountScreens'
 import { C, Empty, F, G, glassShadow, Icon, s, Wash } from './src/ui'
 import type { Job } from './src/jobs'
@@ -28,6 +29,7 @@ function Shell() {
   const signIn = useCallback(() => setTab('account'), [setTab])
   const [job, setJob] = useState<Job | null>(null)
   const [revision, setRevision] = useState(0)
+  const onChanged = useCallback(() => setRevision(v => v + 1), [])
   return <View style={{ flex: 1, backgroundColor: C.bg }}><Wash />
   <SafeAreaView style={s.screen} edges={['top', 'bottom']}>
     <StatusBar style="dark" />
@@ -39,7 +41,7 @@ function Shell() {
     <View style={{ flex: 1 }}>
       {!configured ? <Empty full title="Connect your JobLinks app" body="Add the public Supabase URL and publishable key to the app environment. Never use a service-role key." />
         : tabs.map(({ id }) => visited.has(id) && <View key={id} style={{ flex: 1, display: tab === id ? 'flex' : 'none' }}>
-          {id === 'jobs' ? <JobsScreen open={setJob} />
+          {id === 'jobs' ? <JobsStack signIn={signIn} onChanged={onChanged} />
             : id === 'account' ? <AccountScreen />
             : <LibraryScreen mode={id} open={setJob} signIn={signIn} revision={revision} />}
         </View>)}
@@ -50,7 +52,8 @@ function Shell() {
         {tab === item.id && <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: C.teal }} />}
       </Pressable>)}
     </View>
-    <JobDetail job={job} close={() => setJob(null)} signIn={signIn} onChanged={() => setRevision(v => v + 1)} />
+    {/* Saved and Applications tabs still open details in the sheet; Find jobs uses its native stack */}
+    <JobDetail job={job} close={() => setJob(null)} signIn={signIn} onChanged={onChanged} />
   </SafeAreaView></View>
 }
 export default function App() {
