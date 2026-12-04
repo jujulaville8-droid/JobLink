@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { api, db, SITE } from './client'
 import { useAccount } from './Auth'
 import { getJobs, PAGE_SIZE, salary, types, type Job } from './jobs'
-import { Button, C, Empty, Field, Icon, s } from './ui'
+import { Button, C, Empty, Field, Icon, s, Wash } from './ui'
 
 export function JobCard({ job, open, status }: { job: Job; open: (job: Job) => void; status?: string }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={`View ${job.title} at ${job.company?.company_name || 'Employer'}`} onPress={() => open(job)} style={({ pressed }) => [s.card, pressed && { backgroundColor: C.wash }]}>
@@ -52,7 +52,7 @@ export function JobsScreen({ open }: { open: (job: Job) => void }) {
       <View style={[s.row, { alignItems: 'flex-end' }]}><View style={{ flex: 1 }}><Field label="Search jobs" value={text} onChangeText={setText} placeholder="Role, company or keyword" returnKeyType="search" onSubmitEditing={() => setQuery(text)} /></View>
         <Pressable accessibilityRole="button" accessibilityLabel="Search" onPress={() => setQuery(text)} style={[s.button, { width: 52 }]}><Icon name="search" color={C.white} /></Pressable></View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-        {[['', 'All jobs'], ...Object.entries(types)].map(([value, label]) => <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: value === type }} onPress={() => setType(value)} style={[s.pill, { paddingVertical: 11 }, value === type && { backgroundColor: C.teal }]}><Text style={[s.pillText, value === type && { color: C.white }]}>{label}</Text></Pressable>)}
+        {[['', 'All jobs'], ...Object.entries(types)].map(([value, label]) => <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: value === type }} onPress={() => setType(value)} style={[s.pill, s.chip, { paddingVertical: 11 }, value === type && s.pillActive]}><Text style={[s.pillText, value === type && { color: C.white }]}>{label}</Text></Pressable>)}
       </ScrollView><View style={[s.row, { justifyContent: 'space-between' }]}><Text style={s.label}>{busy ? 'Finding opportunities…' : `${count} ${count === 1 ? 'opportunity' : 'opportunities'}`}</Text>
         {(query || type) && <Pressable accessibilityRole="button" onPress={() => { setText(''); setQuery(''); setType('') }}><Text style={s.link}>Clear filters</Text></Pressable>}</View>
       {!!error && <><Text accessibilityRole="alert" style={s.error}>{error}</Text><Button secondary title="Try again" onPress={() => load()} /></>}
@@ -95,6 +95,7 @@ export function JobDetail({ job, close, signIn, onChanged }: { job: Job | null; 
     finally { setBusy('') }
   }
   return <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
+    <View style={{ flex: 1, backgroundColor: C.bg }}><Wash />
     <SafeAreaView style={s.screen} edges={['top', 'bottom']}><View style={[s.row, { padding: 20, justifyContent: 'space-between' }]}>
       <Pressable accessibilityRole="button" accessibilityLabel="Close job details" onPress={close} style={{ padding: 8 }}><Icon name="close" /></Pressable><Text style={s.label}>Opportunity</Text>
       <Pressable accessibilityRole="button" accessibilityLabel="Share job" style={{ padding: 8 }} onPress={() => Share.share({ message: `${job.title} at ${job.company?.company_name || 'JobLinks'} — ${SITE}/jobs/${job.id}`, url: `${SITE}/jobs/${job.id}` }).catch(() => setError('Could not open sharing.'))}><Icon name="share-outline" /></Pressable>
@@ -112,6 +113,6 @@ export function JobDetail({ job, close, signIn, onChanged }: { job: Job | null; 
         }} />
         <Button secondary title={saved ? 'Remove from saved jobs' : 'Save for later'} busy={busy === 'save'} disabled={!!busy} onPress={() => act('save')} />
       </>}
-    </ScrollView></SafeAreaView>
+    </ScrollView></SafeAreaView></View>
   </Modal>
 }

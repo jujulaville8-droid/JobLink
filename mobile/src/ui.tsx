@@ -1,4 +1,5 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native'
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native'
+import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg'
 import { Ionicons } from '@expo/vector-icons'
 import type { ComponentProps, ReactNode } from 'react'
 // Site design tokens (src/app/globals.css on main)
@@ -13,6 +14,33 @@ export const F = {
   headingMedium: 'Fraunces_500Medium', heading: 'Fraunces_600SemiBold', headingBold: 'Fraunces_700Bold',
   body: 'Inter_400Regular', medium: 'Inter_500Medium', semibold: 'Inter_600SemiBold', bold: 'Inter_700Bold',
 }
+// Glass tokens (site glass panels over the warm wash)
+export const G = {
+  line: 'rgba(10,46,47,0.12)', panel: 'rgba(255,255,255,0.72)', ring: 'rgba(255,255,255,0.55)', edge: 'rgba(255,255,255,0.85)',
+  header: 'rgba(255,255,255,0.84)', dock: 'rgba(255,255,255,0.8)', active: 'rgba(255,255,255,0.92)', field: 'rgba(255,255,255,0.65)', chip: 'rgba(255,255,255,0.5)',
+}
+// Android draws elevation as an opaque grey slab under translucent fills, so glass keeps its shadow on iOS only
+export const glassShadow = Platform.select({
+  ios: { shadowColor: C.bgDark, shadowOpacity: .18, shadowOffset: { width: 0, height: 12 }, shadowRadius: 24 },
+  default: { elevation: 0 },
+})
+const washSpots = [
+  { id: 'w1', color: '#BFE3E0', cx: .12, cy: .08, rx: .6, ry: .55, fade: .6 },
+  { id: 'w2', color: '#F6D7B0', cx: .92, cy: .18, rx: .55, ry: .5, fade: .62 },
+  { id: 'w3', color: '#CFE9E4', cx: .7, cy: 1, rx: .7, ry: .6, fade: .6 },
+]
+// Site background wash: warm base with three soft radial colour pools
+export function Wash() {
+  return <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+    <Svg width="100%" height="100%">
+      <Defs>{washSpots.map(w => <RadialGradient key={w.id} id={w.id} gradientUnits="objectBoundingBox" cx={w.cx} cy={w.cy} rx={w.rx} ry={w.ry} fx={w.cx} fy={w.cy}>
+        <Stop offset={0} stopColor={w.color} stopOpacity={1} /><Stop offset={w.fade} stopColor={w.color} stopOpacity={0} />
+      </RadialGradient>)}</Defs>
+      <Rect x="0" y="0" width="100%" height="100%" fill={C.bgAlt} />
+      {washSpots.map(w => <Rect key={w.id} x="0" y="0" width="100%" height="100%" fill={`url(#${w.id})`} />)}
+    </Svg>
+  </View>
+}
 export const shadow = { shadowColor: C.teal, shadowOpacity: .08, shadowOffset: { width: 0, height: 4 }, shadowRadius: 12, elevation: 2 }
 export function Icon({ name, color = C.teal, size = 22 }: { name: ComponentProps<typeof Ionicons>['name']; color?: string; size?: number }) {
   return <Ionicons name={name} color={color} size={size} />
@@ -26,21 +54,23 @@ export function Button({ title, onPress, secondary, busy, disabled }: { title: s
 export function Field({ label, ...props }: TextInputProps & { label: string }) {
   return <View style={{ gap: 8 }}><Text style={s.label}>{label}</Text><TextInput accessibilityLabel={label} placeholderTextColor={C.muted} {...props} style={[s.input, props.multiline && { minHeight: 120, textAlignVertical: 'top' }, props.style]} /></View>
 }
-export function Empty({ title, body, children }: { title: string; body: string; children?: ReactNode }) {
-  return <View style={s.empty}><Icon name="briefcase-outline" size={36} /><Text style={s.h2}>{title}</Text><Text style={[s.body, { textAlign: 'center' }]}>{body}</Text>{children}</View>
+export function Empty({ title, body, children, full }: { title: string; body: string; children?: ReactNode; full?: boolean }) {
+  const panel = <View style={[s.card, s.empty]}><Icon name="briefcase-outline" size={36} /><Text style={s.h2}>{title}</Text><Text style={[s.body, { textAlign: 'center' }]}>{body}</Text>{children}</View>
+  return full ? <View style={{ padding: 22 }}>{panel}</View> : panel
 }
 export const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: C.bg }, content: { padding: 22, gap: 20, paddingBottom: 40 },
+  screen: { flex: 1, backgroundColor: 'transparent' }, content: { padding: 22, gap: 20, paddingBottom: 40 },
   h1: { fontFamily: F.headingBold, fontSize: 34, lineHeight: 41, letterSpacing: -.5, color: C.ink },
   h2: { fontFamily: F.heading, fontSize: 21, lineHeight: 28, letterSpacing: -.2, color: C.ink },
   body: { fontFamily: F.body, fontSize: 16, lineHeight: 25, color: C.muted }, eyebrow: { fontFamily: F.semibold, fontSize: 11, letterSpacing: 1.8, color: C.teal },
-  card: { backgroundColor: C.white, borderRadius: 16, padding: 20, borderWidth: 1, borderColor: C.line, gap: 13, ...shadow },
+  card: { backgroundColor: G.panel, borderRadius: 22, padding: 20, borderWidth: 1, borderColor: G.ring, borderTopColor: G.edge, gap: 13, ...glassShadow },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 }, label: { fontFamily: F.semibold, fontSize: 14, color: C.ink },
-  input: { fontFamily: F.body, backgroundColor: C.white, borderWidth: 1, borderColor: C.line, borderRadius: 10, padding: 15, fontSize: 16, color: C.ink },
+  input: { fontFamily: F.body, backgroundColor: G.field, borderWidth: 1, borderColor: G.ring, borderRadius: 12, padding: 15, fontSize: 16, color: C.ink },
   button: { backgroundColor: C.teal, borderRadius: 12, minHeight: 52, alignItems: 'center', justifyContent: 'center', padding: 14 },
   secondary: { backgroundColor: C.wash }, buttonText: { fontFamily: F.semibold, color: C.white, fontSize: 16 },
   pill: { paddingVertical: 7, paddingHorizontal: 12, borderRadius: 30, backgroundColor: C.wash },
+  chip: { backgroundColor: G.chip, borderWidth: 1, borderColor: G.ring }, pillActive: { backgroundColor: C.teal, borderColor: C.teal },
   pillText: { fontFamily: F.medium, color: C.teal, fontSize: 12 }, empty: { alignItems: 'center', padding: 28, gap: 16 },
-  error: { fontFamily: F.medium, color: C.red, backgroundColor: '#FFF0ED', padding: 14, borderRadius: 10, fontSize: 15 },
+  error: { fontFamily: F.medium, color: C.red, backgroundColor: G.panel, borderWidth: 1, borderColor: G.ring, padding: 14, borderRadius: 12, fontSize: 15, overflow: 'hidden' },
   link: { fontFamily: F.medium, color: C.teal },
 })

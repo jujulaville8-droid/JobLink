@@ -38,8 +38,8 @@ export function LibraryScreen({ mode, open, signIn, revision }: { mode: 'saved' 
     return () => { active = false }
   }, [mode, session?.user.id, account?.role, revision, reload])
   const title = mode === 'saved' ? 'Your shortlist.' : 'Your next steps.'
-  if (!session) return <Empty title={title} body="Sign in with your JobLinks account to keep your hiring journey in one place."><Button title="Sign in" onPress={signIn} /></Empty>
-  if (account?.role === 'employer') return <Empty title="Your employer workspace" body="Review your vacancies and manage hiring from the Account tab." />
+  if (!session) return <Empty full title={title} body="Sign in with your JobLinks account to keep your hiring journey in one place."><Button title="Sign in" onPress={signIn} /></Empty>
+  if (account?.role === 'employer') return <Empty full title="Your employer workspace" body="Review your vacancies and manage hiring from the Account tab." />
   return <ScrollView contentContainerStyle={s.content}><Text style={s.eyebrow}>{mode === 'saved' ? 'SAVED JOBS' : 'APPLICATIONS'}</Text><Text style={s.h1}>{title}</Text>
     <Text style={s.body}>{mode === 'saved' ? 'The opportunities you want to come back to.' : 'Track the latest status shared by each employer.'}</Text>
     {busy && <ActivityIndicator color={C.teal} />}{!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
