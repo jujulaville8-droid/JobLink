@@ -486,6 +486,9 @@ function ProfileView({
                 ))}
               </div>
             )}
+            <p className="mt-2 text-[11px] text-text-muted">
+              The more complete your profile, the higher you appear when employers browse candidates.
+            </p>
           </div>
         )}
       </div>

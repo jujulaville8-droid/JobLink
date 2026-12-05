@@ -249,6 +249,9 @@ async function SeekerDashboard({ userId }: { userId: string }) {
               ))}
             </div>
           )}
+          <p className="mt-3 text-xs text-text-muted">
+            The more complete your profile, the higher you appear when employers browse candidates.
+          </p>
         </div>
       )}
 
