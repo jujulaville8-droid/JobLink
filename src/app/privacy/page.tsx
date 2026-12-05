@@ -17,7 +17,7 @@ export default function PrivacyPage() {
         <h1 className="text-3xl md:text-4xl font-bold font-display text-primary mb-2">
           Privacy Policy
         </h1>
-        <p className="text-text-light mb-10">Last updated: September 28, 2026</p>
+        <p className="text-text-light mb-10">Last updated: December 2, 2026</p>
 
         <div className="prose prose-gray max-w-none space-y-8">
           <section>
@@ -112,7 +112,52 @@ export default function PrivacyPage() {
 
           <section>
             <h2 className="text-xl font-semibold text-primary mb-3">
-              7. Your Rights
+              7. JobLink Mobile App
+            </h2>
+            <p className="text-text-light leading-relaxed mb-3">
+              The JobLink app for iPhone and Android uses the same account and
+              the same data as this website. In addition, the app:
+            </p>
+            <ul className="list-disc pl-5 text-text-light space-y-2">
+              <li>
+                Lets you sign in with email and password, Google, or Apple. With
+                Apple, you can choose to hide your email address; we only
+                receive what Apple shares.
+              </li>
+              <li>
+                Keeps your sign-in session in your phone&apos;s secure storage
+                (Keychain on iPhone, encrypted storage on Android).
+              </li>
+              <li>
+                Asks for permission before sending notifications. If you allow
+                them, we store a push token for your device so we can tell you
+                about your applications and messages. You can turn notifications
+                off at any time in your phone&apos;s settings.
+              </li>
+              <li>
+                Asks for access to your photos only when you choose to set a
+                profile photo, and to files only when you choose to upload a
+                resume. Nothing else on your phone is read.
+              </li>
+              <li>
+                Records the country your account was created from, based on your
+                internet connection, to apply our application rules for some
+                countries. It does not use your phone&apos;s GPS location.
+              </li>
+              <li>
+                Contains no advertising, does not track you across other apps or
+                websites, and does not sell your data.
+              </li>
+            </ul>
+            <p className="text-text-light leading-relaxed mt-3">
+              You can delete your account and its data from inside the app
+              (Account, then Delete account) or on the website.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-xl font-semibold text-primary mb-3">
+              8. Your Rights
             </h2>
             <ul className="list-disc pl-5 text-text-light space-y-2">
               <li>Access and download your personal data</li>
@@ -125,7 +170,7 @@ export default function PrivacyPage() {
 
           <section>
             <h2 className="text-xl font-semibold text-primary mb-3">
-              8. Contact Us
+              9. Contact Us
             </h2>
             <p className="text-text-light leading-relaxed">
               If you have questions about this privacy policy or your data,

@@ -130,11 +130,11 @@ function Shell() {
   return <SafeAreaView style={s.screen} edges={['top']}>
     <StatusBar style="dark" />
     <View style={[s.row, { alignItems: 'flex-start', paddingHorizontal: 16, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: C.line }]}>
-      <Press accessibilityRole="button" accessibilityLabel="JobLinks home" onPress={goHome} hitSlop={4}>
+      <Press accessibilityRole="button" accessibilityLabel="JobLink home" onPress={goHome} hitSlop={4}>
         <View>
           <View style={s.row}>
-            <Image source={require('./assets/joblink-mark.png')} style={{ width: 29, height: 36 }} resizeMode="contain" accessibilityLabel="JobLinks" />
-            <Text style={{ color: C.teal, fontWeight: '800', fontSize: 20, letterSpacing: -.6 }}>JobLinks</Text>
+            <Image source={require('./assets/joblink-mark.png')} style={{ width: 29, height: 36 }} resizeMode="contain" accessibilityLabel="JobLink" />
+            <Text style={{ color: C.teal, fontWeight: '800', fontSize: 20, letterSpacing: -.6 }}>JobLink</Text>
           </View>
           <Text style={{ fontSize: 10, letterSpacing: 1.5, color: C.muted, marginTop: 2, lineHeight: 13 }}>ANTIGUA & BARBUDA</Text>
         </View>
@@ -142,7 +142,7 @@ function Shell() {
       <View style={{ flex: 1 }} />
     </View>
     <View style={{ flex: 1 }}>
-      {!configured ? <Empty title="Connect your JobLinks app" body="Add the public Supabase URL and publishable key to the app environment. Never use a service-role key." /> : isEmployer ? <EmployerNotice /> : <>
+      {!configured ? <Empty title="Connect your JobLink app" body="Add the public Supabase URL and publishable key to the app environment. Never use a service-role key." /> : isEmployer ? <EmployerNotice /> : <>
         <View style={{ flex: 1 }}>
           <OptInCard visible={tab === 'jobs'} />
           {pane('jobs', <JobsScreen open={setJob} active={tab === 'jobs'} top={top} home={home} />)}

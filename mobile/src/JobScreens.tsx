@@ -298,7 +298,7 @@ export function JobDetail({ job, close, signIn, viewApplications, onChanged }: {
   const header = <View style={[s.row, { paddingHorizontal: 12, paddingVertical: 8, justifyContent: 'space-between' }]}>
     {step === 'apply' ? <Press accessibilityLabel="Back to job details" onPress={() => { setStep('view'); setError('') }} style={{ padding: 11 }}><Icon name="arrow-back" /></Press>
       : <Press accessibilityLabel="Close job details" onPress={close} style={{ padding: 11 }}><Icon name="close" /></Press>}
-    <Press accessibilityLabel="Share job" style={{ padding: 11 }} onPress={() => Share.share({ message: `${shown.title} at ${shown.company?.company_name || (shown.is_confidential ? 'a confidential employer' : 'JobLinks')} — ${SITE}/jobs/${shown.id}`, url: `${SITE}/jobs/${shown.id}` }).catch(() => setError('Could not open sharing.'))}><Icon name="share-outline" /></Press>
+    <Press accessibilityLabel="Share job" style={{ padding: 11 }} onPress={() => Share.share({ message: `${shown.title} at ${shown.company?.company_name || (shown.is_confidential ? 'a confidential employer' : 'JobLink')} — ${SITE}/jobs/${shown.id}`, url: `${SITE}/jobs/${shown.id}` }).catch(() => setError('Could not open sharing.'))}><Icon name="share-outline" /></Press>
   </View>
   const errorBox = !!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>
   return <Modal visible={!!job} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => { if (step === 'apply') setStep('view'); else close() }}>
@@ -314,7 +314,7 @@ export function JobDetail({ job, close, signIn, viewApplications, onChanged }: {
         <ScrollView contentContainerStyle={[s.content, { paddingBottom: 16 + insets.bottom }]} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
           <View style={{ gap: 4 }}><Text style={s.h2}>{shown.title}</Text><Text style={s.small}>{company}</Text></View>
           <Field label="Introduce yourself (optional)" multiline maxLength={5000} value={letter} onChangeText={setLetter} placeholder="Tell the employer why this role interests you." />
-          <Text style={s.small}>Your profile and introduction will be shared with the employer or JobLinks hiring team.</Text>
+          <Text style={s.small}>Your profile and introduction will be shared with the employer or JobLink hiring team.</Text>
           {errorBox}
           <Button title="Send application" busy={busy === 'apply'} disabled={!!busy} onPress={apply} />
         </ScrollView>

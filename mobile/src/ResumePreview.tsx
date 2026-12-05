@@ -4,7 +4,7 @@ import { db } from './client'
 import { C, Icon, Press, s } from './ui'
 
 /**
- * In-app rendering of the JobLinks Resume, mirroring the website's resume
+ * In-app rendering of the JobLink Resume, mirroring the website's resume
  * studio preview (src/components/cv/studio/ResumePreview.tsx): same paper
  * treatment, and the same content model as src/lib/resume-document.ts:
  * header (name, professional title, location / email / phone), then Summary,
@@ -206,12 +206,12 @@ export function ResumeFullModal({ cv, visible, onClose, onEdit }: { cv: CvData; 
     <SafeAreaView style={s.screen} edges={['top']}>
       <View style={[s.row, { paddingHorizontal: 12, paddingVertical: 8, justifyContent: 'space-between' }]}>
         <Press accessibilityLabel="Close resume preview" onPress={onClose} style={{ padding: 11 }}><Icon name="close" /></Press>
-        <Text style={{ fontSize: 16, fontWeight: '700', color: C.ink }}>JobLinks Resume</Text>
+        <Text style={{ fontSize: 16, fontWeight: '700', color: C.ink }}>JobLink Resume</Text>
         <Press accessibilityLabel="Edit your resume on the website" onPress={onEdit} style={{ padding: 11 }}><Text style={{ color: C.bright, fontWeight: '600', fontSize: 15 }}>Edit</Text></Press>
       </View>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: 24 + insets.bottom }}>
         <ResumeSheet cv={cv} />
-        <Text style={[s.small, { textAlign: 'center', marginTop: 16 }]}>To change anything here, edit your resume on the JobLinks website.</Text>
+        <Text style={[s.small, { textAlign: 'center', marginTop: 16 }]}>To change anything here, edit your resume on the JobLink website.</Text>
       </ScrollView>
     </SafeAreaView>
   </Modal>

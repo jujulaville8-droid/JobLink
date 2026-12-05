@@ -11,7 +11,8 @@ import { JobCard } from './JobScreens'
 import { Button, C, CardGap, Empty, Field, Group, HEADER_HEIGHT, Icon, KeyboardArea, Press, Row, s, Skeletons, useStaleRefresh, useToast } from './ui'
 import { loadResume, ResumeFullModal, ResumePreviewCard, type CvData } from './ResumePreview'
 import * as push from './notifications'
-import { signInWithGoogle } from './oauth'
+import { appleSignInAvailable, signInWithApple, signInWithGoogle } from './oauth'
+import * as AppleAuthentication from 'expo-apple-authentication'
 
 export async function website(path: string) {
   try { await WebBrowser.openBrowserAsync(`${SITE}${path}`, { toolbarColor: C.bg, controlsColor: C.teal }) }
@@ -67,7 +68,7 @@ export const LibraryScreen = memo(function LibraryScreen({ mode, open, signIn, b
   const title = saved ? 'Your shortlist.' : 'Your next steps.'
   const icon = saved ? 'bookmark-outline' : 'paper-plane-outline'
   if (loading) return <View style={s.list}><Skeletons /></View>
-  if (!session) return <Empty icon={icon} title={title} body="Sign in with your JobLinks account to keep your hiring journey in one place."><Button title="Sign in" onPress={signIn} /></Empty>
+  if (!session) return <Empty icon={icon} title={title} body="Sign in with your JobLink account to keep your hiring journey in one place."><Button title="Sign in" onPress={signIn} /></Empty>
   if (!account && accountError) return <Empty icon="cloud-offline-outline" title="We couldn't check your account" body={accountError}><Button title="Try again" onPress={() => { void refresh() }} /></Empty>
   const waiting = busy || !account
   const needsProfile = !saved && marks.status === 'ready' && !marks.profileId
@@ -115,12 +116,12 @@ function missingDetails(p: Profile, hasBuiltResume: boolean): string[] {
 }
 const parseSkills = (text: string): string[] => text.split(',').map(x => x.trim()).filter(Boolean)
 const CV_MIME_TYPES = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'image/jpeg', 'image/png', 'image/heic', 'image/heif']
-const contact = () => { void Linking.openURL('mailto:jujulaville8@gmail.com?subject=JobLinks%20app%20support').catch(() => Alert.alert('Contact JobLinks', 'Email jujulaville8@gmail.com')) }
+const contact = () => { void Linking.openURL('mailto:hello@joblinkantigua.com?subject=JobLink%20app%20support').catch(() => Alert.alert('Contact JobLink', 'Email hello@joblinkantigua.com')) }
 function InfoRows() {
   return <Group>
     <Row icon="shield-checkmark-outline" label="Privacy policy" external onPress={() => website('/privacy')} />
     <Row icon="document-text-outline" label="Terms of use" external onPress={() => website('/terms')} />
-    <Row icon="mail-outline" label="Contact JobLinks" onPress={contact} />
+    <Row icon="mail-outline" label="Contact JobLink" onPress={contact} />
   </Group>
 }
 /**
@@ -156,7 +157,7 @@ export function EmployerNotice() {
     // The account is gone from here on, so a local sign-out failure is not a deletion failure.
     const { error } = await db.auth.signOut({ scope: 'local' })
     setDeleting(false)
-    Alert.alert('Account deleted', error ? 'Your JobLinks account has been permanently deleted. Please close and reopen the app.' : 'Your JobLinks account has been permanently deleted.')
+    Alert.alert('Account deleted', error ? 'Your JobLink account has been permanently deleted. Please close and reopen the app.' : 'Your JobLink account has been permanently deleted.')
   }
   const deleteBlock = !confirmingDelete
     ? <Press onPress={() => setConfirmingDelete(true)} style={{ alignSelf: 'center', paddingVertical: 12, paddingHorizontal: 16 }}><Text style={{ color: C.red, fontSize: 16 }}>Delete account</Text></Press>
@@ -169,9 +170,9 @@ export function EmployerNotice() {
       <Button secondary title="Keep my account" disabled={deleting} onPress={() => { setConfirmingDelete(false); setDeleteText(''); setDeleteError('') }} />
     </View>
   return <KeyboardArea offset={insets.top + HEADER_HEIGHT}><ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-    <Image source={require('../assets/joblink-mark.png')} style={{ alignSelf: 'center', width: 76, height: 95, marginTop: 8 }} resizeMode="contain" accessibilityLabel="JobLinks" />
-    <Text style={[s.h1, { textAlign: 'center' }]}>JobLinks for employers lives on the website</Text>
-    <Text style={[s.body, { textAlign: 'center' }]}>The JobLinks app is for job seekers. On the website you can post jobs, manage your listings, and review applicants, all with this same account.</Text>
+    <Image source={require('../assets/joblink-mark.png')} style={{ alignSelf: 'center', width: 76, height: 95, marginTop: 8 }} resizeMode="contain" accessibilityLabel="JobLink" />
+    <Text style={[s.h1, { textAlign: 'center' }]}>JobLink for employers lives on the website</Text>
+    <Text style={[s.body, { textAlign: 'center' }]}>The JobLink app is for job seekers. On the website you can post jobs, manage your listings, and review applicants, all with this same account.</Text>
     {!!session?.user.email && <Text style={[s.small, { textAlign: 'center' }]}>{session.user.email}</Text>}
     {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
     <Button title="Open joblinkantigua.com" onPress={() => website('/employers')} />
@@ -179,7 +180,7 @@ export function EmployerNotice() {
     <InfoRows />
     <Group><Row icon="log-out-outline" label="Sign out" plain busy={signingOut} onPress={signOut} /></Group>
     {deleteBlock}
-    <Text style={[s.small, { textAlign: 'center' }]}>JobLinks · Made for Antigua & Barbuda</Text>
+    <Text style={[s.small, { textAlign: 'center' }]}>JobLink · Made for Antigua & Barbuda</Text>
   </ScrollView></KeyboardArea>
 }
 export const AccountScreen = memo(function AccountScreen({ active, top }: { active: boolean; top: number }) {
@@ -193,6 +194,8 @@ export const AccountScreen = memo(function AccountScreen({ active, top }: { acti
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [googleBusy, setGoogleBusy] = useState(false)
+  const [appleAvailable, setAppleAvailable] = useState(false)
+  useEffect(() => { void appleSignInAvailable().then(setAppleAvailable) }, [])
   const [error, setError] = useState('')
   const [profile, setProfile] = useState<Profile>(blank)
   const [profileReady, setProfileReady] = useState(false)
@@ -265,6 +268,14 @@ export const AccountScreen = memo(function AccountScreen({ active, top }: { acti
     } catch (e) { setError(signInMessage(e as Error)) }
     finally { setBusy(false) }
   }
+  async function apple() {
+    if (busy || googleBusy) return
+    setGoogleBusy(true); setError('')
+    try {
+      await signInWithApple()
+    } catch { setError('Could not sign you in with Apple. Please try again.') }
+    finally { setGoogleBusy(false) }
+  }
   async function google() {
     if (busy || googleBusy) return
     setGoogleBusy(true); setError('')
@@ -300,7 +311,7 @@ export const AccountScreen = memo(function AccountScreen({ active, top }: { acti
     if (avatarBusy || !session) return
     setError('')
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync()
-    if (!permission.granted) { Alert.alert('Photo access needed', 'Allow photo access in your phone settings to set a profile photo, or manage your photo on the JobLinks website.'); return }
+    if (!permission.granted) { Alert.alert('Photo access needed', 'Allow photo access in your phone settings to set a profile photo, or manage your photo on the JobLink website.'); return }
     const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.8 })
     if (picked.canceled || !picked.assets?.length) return
     const asset = picked.assets[0]
@@ -365,7 +376,7 @@ export const AccountScreen = memo(function AccountScreen({ active, top }: { acti
     setAlertsBusy(false)
     if (next) {
       if (!problem) { await push.setDecision('enabled'); setAlertsOn(true); toast('Job alerts are on') }
-      else if (problem === 'denied') { setAlertsOn(false); toast('Notifications are turned off for JobLinks in your phone settings.') }
+      else if (problem === 'denied') { setAlertsOn(false); toast('Notifications are turned off for JobLink in your phone settings.') }
       else if (problem === 'unavailable') { setAlertsOn(false); toast('This device cannot receive job alerts.') }
       else toast('Could not turn on job alerts. Please try again.')
     } else if (problem) toast('Could not turn off job alerts. Please try again.')
@@ -390,7 +401,7 @@ export const AccountScreen = memo(function AccountScreen({ active, top }: { acti
     // The account is gone from here on, so a local sign-out failure is not a deletion failure.
     const { error } = await db.auth.signOut({ scope: 'local' })
     setDeleting(false)
-    Alert.alert('Account deleted', error ? 'Your JobLinks account has been permanently deleted. Please close and reopen the app.' : 'Your JobLinks account has been permanently deleted.')
+    Alert.alert('Account deleted', error ? 'Your JobLink account has been permanently deleted. Please close and reopen the app.' : 'Your JobLink account has been permanently deleted.')
   }
   const hub = !!session && profileReady
   const hasBuiltResume = !!resume
@@ -434,13 +445,13 @@ export const AccountScreen = memo(function AccountScreen({ active, top }: { acti
       <Text style={s.h1}>Profile</Text>
       <Press accessibilityRole="button" accessibilityLabel="Profile menu" onPress={() => setMenuOpen(o => !o)} style={{ padding: 8 }}><Icon name="menu" size={26} color={C.ink} /></Press>
     </View> : <>
-      <Text style={s.eyebrow}>YOUR JOBLINKS</Text><Text style={s.h1}>{session ? 'Make it yours.' : 'Welcome to JobLinks.'}</Text>
+      <Text style={s.eyebrow}>YOUR JOBLINK</Text><Text style={s.h1}>{session ? 'Make it yours.' : 'Welcome to JobLink.'}</Text>
     </>}
     {hub && menuOpen && <Group>
       <Row icon="chatbubbles-outline" label="Messages" external onPress={() => { setMenuOpen(false); website('/messages') }} />
       <Row icon="shield-checkmark-outline" label="Privacy policy" external onPress={() => { setMenuOpen(false); website('/privacy') }} />
       <Row icon="document-text-outline" label="Terms of use" external onPress={() => { setMenuOpen(false); website('/terms') }} />
-      <Row icon="mail-outline" label="Contact JobLinks" onPress={() => { setMenuOpen(false); contact() }} />
+      <Row icon="mail-outline" label="Contact JobLink" onPress={() => { setMenuOpen(false); contact() }} />
       <Row icon="log-out-outline" label="Sign out" plain busy={signingOut} onPress={() => { setMenuOpen(false); void signOut() }} />
       <Row icon="trash-outline" label="Delete account" plain onPress={() => { setMenuOpen(false); setConfirmingDelete(true); setTimeout(() => scroller.current?.scrollToEnd({ animated: true }), 60) }} />
     </Group>}
@@ -449,8 +460,8 @@ export const AccountScreen = memo(function AccountScreen({ active, top }: { acti
     {loadFailed && <Button secondary title="Try again" onPress={() => setReload(x => x + 1)} />}
     {!!accountError && <><Text accessibilityRole="alert" style={s.error}>{accountError}</Text><Button secondary title="Check account again" onPress={() => { void refresh() }} /></>}
     {loading ? null : !session ? <>
-      <Image source={require('../assets/joblink-mark.png')} style={{ alignSelf: 'center', width: 76, height: 95, marginTop: 8 }} resizeMode="contain" accessibilityLabel="JobLinks" />
-      <Text style={s.body}>Your existing JobLinks account works here too.</Text>
+      <Image source={require('../assets/joblink-mark.png')} style={{ alignSelf: 'center', width: 76, height: 95, marginTop: 8 }} resizeMode="contain" accessibilityLabel="JobLink" />
+      <Text style={s.body}>Your existing JobLink account works here too.</Text>
       <Field label="Email address" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => passwordInput.current?.focus()} />
       <Field label="Password" inputRef={passwordInput} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoComplete="current-password" textContentType="password" returnKeyType="go" onSubmitEditing={signIn} />
       <Button title="Sign in" busy={busy} disabled={!email.trim() || !password || googleBusy} onPress={signIn} />
@@ -459,6 +470,13 @@ export const AccountScreen = memo(function AccountScreen({ active, top }: { acti
         <Text style={{ color: C.muted, fontSize: 13 }}>or</Text>
         <View style={{ flex: 1, height: 1, backgroundColor: C.line }} />
       </View>
+      {appleAvailable && <AppleAuthentication.AppleAuthenticationButton
+        buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
+        buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+        cornerRadius={12}
+        style={{ height: 50, width: '100%', opacity: busy || googleBusy ? 0.5 : 1 }}
+        onPress={() => { void apple() }}
+      />}
       <Press accessibilityRole="button" disabled={busy || googleBusy} onPress={google} style={[s.button, { backgroundColor: C.white, borderWidth: 1, borderColor: C.line }]}>
         {googleBusy ? <ActivityIndicator color={C.teal} /> : <View style={[s.row, { gap: 8 }]}>
           <Text style={{ color: '#4285F4', fontWeight: '800', fontSize: 17 }}>G</Text>
@@ -466,8 +484,8 @@ export const AccountScreen = memo(function AccountScreen({ active, top }: { acti
         </View>}
       </Press>
       <Press accessibilityRole="link" onPress={() => website('/forgot-password')} style={{ alignSelf: 'center', paddingVertical: 8 }}><Text style={{ color: C.bright, fontSize: 16 }}>Forgot your password?</Text></Press>
-      <Button secondary title="Create an account on JobLinks" onPress={() => website('/signup')} />
-      <Text style={s.small}>Account creation and password recovery open the secure JobLinks website. After verifying your email, return here to sign in.</Text>
+      <Button secondary title="Create an account on JobLink" onPress={() => website('/signup')} />
+      <Text style={s.small}>Account creation and password recovery open the secure JobLink website. After verifying your email, return here to sign in.</Text>
       <InfoRows />
     </> : !profileReady ? (!accountError && !loadFailed ? <ActivityIndicator color={C.teal} /> : null) : <>
       <View style={{ alignItems: 'center', gap: 10 }}>
@@ -509,21 +527,21 @@ export const AccountScreen = memo(function AccountScreen({ active, top }: { acti
         {sheetCv ? <View style={{ gap: 10 }}>
           <View style={[s.row, { justifyContent: 'space-between', alignItems: 'flex-start' }]}>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={s.cardTitle}>JobLinks Resume</Text>
-              <Text style={s.small}>Built with the JobLinks resume builder</Text>
+              <Text style={s.cardTitle}>JobLink Resume</Text>
+              <Text style={s.small}>Built with the JobLink resume builder</Text>
             </View>
             <Press accessibilityRole="button" accessibilityLabel="Edit your resume on the website" onPress={() => website('/profile')} style={{ paddingVertical: 8, paddingLeft: 12 }}>
               <Text style={{ color: C.bright, fontWeight: '600', fontSize: 15 }}>Edit on website</Text>
             </Press>
           </View>
-          <Press accessibilityRole="button" accessibilityLabel="View your full JobLinks Resume" onPress={() => setResumeOpen(true)} style={{ borderRadius: 8, overflow: 'hidden' }}>
+          <Press accessibilityRole="button" accessibilityLabel="View your full JobLink Resume" onPress={() => setResumeOpen(true)} style={{ borderRadius: 8, overflow: 'hidden' }}>
             <ResumePreviewCard cv={sheetCv} />
           </Press>
           <Button secondary title="View full resume" onPress={() => setResumeOpen(true)} />
         </View> : <View style={s.card}>
-          <Text style={s.cardTitle}>JobLinks Resume</Text>
-          <Text style={s.small}>Build a resume with the JobLinks builder and a preview of it will appear here.</Text>
-          <Button secondary title="Build your JobLinks Resume" onPress={() => website('/profile')} />
+          <Text style={s.cardTitle}>JobLink Resume</Text>
+          <Text style={s.small}>Build a resume with the JobLink builder and a preview of it will appear here.</Text>
+          <Button secondary title="Build your JobLink Resume" onPress={() => website('/profile')} />
         </View>}
         <View style={s.card}>
           <View style={[s.row, { alignItems: 'flex-start' }]}>
@@ -577,7 +595,7 @@ export const AccountScreen = memo(function AccountScreen({ active, top }: { acti
       </>}
       {deleteBlock}
     </>}
-    <Text style={[s.small, { textAlign: 'center' }]}>JobLinks · Made for Antigua & Barbuda</Text>
+    <Text style={[s.small, { textAlign: 'center' }]}>JobLink · Made for Antigua & Barbuda</Text>
   </ScrollView>
   {sheetCv && <ResumeFullModal cv={sheetCv} visible={resumeOpen} onClose={() => setResumeOpen(false)} onEdit={() => { setResumeOpen(false); website('/profile') }} />}
   </KeyboardArea>
