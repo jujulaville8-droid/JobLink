@@ -135,8 +135,11 @@ export async function POST(request: NextRequest) {
       .from('seeker_verifications')
       .select('id, rtw_file_path')
       .eq('user_id', user.id)
-    // Tolerated only when the Verified tables have not been migrated yet.
-    const verificationTableMissing = ['42P01', 'PGRST205'].includes(verifications.error?.code ?? '')
+    // Tolerated when the Verified tables have not been migrated yet, or only
+    // partially: production carries a stub seeker_verifications table without
+    // the user_id / rtw_file_path columns (error 42703), created to unbreak
+    // the application flow before the full Verified migration is applied.
+    const verificationTableMissing = ['42P01', 'PGRST205', '42703'].includes(verifications.error?.code ?? '')
     if (verifications.error && !verificationTableMissing) throw verifications.error
     if (verifications.data?.length) {
       const { privateVerificationStorage } = await import('@/lib/verification/files')
