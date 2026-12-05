@@ -46,7 +46,7 @@ export function seekerNextStep(input: { missing: string[]; hasResume: boolean; a
     const left = input.missing.length
     return {
       title: `Finish your profile: ${left} ${left === 1 ? 'thing' : 'things'} left`,
-      detail: `Add ${input.missing.slice(0, 3).join(', ').toLowerCase()}${left > 3 ? ' and more' : ''}. Employers look at your profile first.`,
+      detail: `Add ${input.missing.slice(0, 3).join(', ').toLowerCase()}${left > 3 ? ' and more' : ''}. The more complete your profile, the higher you appear when employers browse candidates.`,
       href: '/profile',
       action: 'Finish my profile',
     }
