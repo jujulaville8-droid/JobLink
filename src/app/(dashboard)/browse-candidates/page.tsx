@@ -15,6 +15,7 @@ import {
   tokenizeCandidateQuery,
   type CandidateSearchCv,
 } from "@/lib/candidate-search";
+import { rankCandidates } from "@/lib/candidate-ranking";
 
 interface PageProps {
   searchParams: Promise<{
@@ -46,6 +47,7 @@ async function CandidateResults({
     .neq("first_name", "")
     .not("last_name", "is", null)
     .neq("last_name", "")
+    .order("profile_complete_pct", { ascending: false })
     .order("updated_at", { ascending: false });
 
   if (searchParams.min_exp) {
@@ -139,6 +141,9 @@ async function CandidateResults({
       );
     }
   }
+
+  // Order only: most complete and capable profiles first.
+  filtered = rankCandidates(filtered, (profile) => badges.has(profile.id));
 
   if (filtered.length === 0) {
     return (
